@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { validator } from "hono/validator";
 import type { Database } from "../db/client";
+import { PARTICIPANT_COLORS, type ParticipantColor } from "../db/palette";
 import { getShortlist, joinShortlist, renameParticipant, setInterest } from "./participant-api";
 
 const MAX_NAME_LENGTH = 40;
@@ -52,6 +53,21 @@ const nameBodyValidator = validator("json", async (body: unknown, c) => {
   return { name };
 });
 
+const joinBodyValidator = validator("json", async (body: unknown, c) => {
+  const rawName = (body as { name?: unknown } | null)?.name;
+  const name = typeof rawName === "string" ? rawName.trim() : "";
+  const length = [...name].length;
+  if (length < 1 || length > MAX_NAME_LENGTH) {
+    return c.json({ error: `Give a name of 1 to ${MAX_NAME_LENGTH} characters.` as const }, 400);
+  }
+  const rawColor = (body as { preferredColor?: unknown } | null)?.preferredColor;
+  if (rawColor === undefined || rawColor === null) return { name, preferredColor: null };
+  if (!PARTICIPANT_COLORS.includes(rawColor as ParticipantColor)) {
+    return c.json({ error: "Give a color from the palette." as const }, 400);
+  }
+  return { name, preferredColor: rawColor as ParticipantColor };
+});
+
 const interestValidator = validator("json", (body: unknown, c) => {
   const interested = (body as { interested?: unknown })?.interested;
   if (typeof interested !== "boolean") {
@@ -88,12 +104,12 @@ export function createParticipantRoutes({ db }: ParticipantRoutesDependencies) {
       "/:shareToken/participant",
       shareTokenValidator,
       requiredDeviceTokenValidator,
-      nameBodyValidator,
+      joinBodyValidator,
       async (c) => {
         const { shareToken } = c.req.valid("param");
         const { deviceToken } = c.req.valid("header");
-        const { name } = c.req.valid("json");
-        const participant = await joinShortlist(db, shareToken, deviceToken, name);
+        const { name, preferredColor } = c.req.valid("json");
+        const participant = await joinShortlist(db, shareToken, deviceToken, name, preferredColor);
         return participant ? c.json(participant, 200) : c.json(NOT_FOUND, 404);
       },
     )

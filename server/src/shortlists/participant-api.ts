@@ -17,6 +17,10 @@ export type GameSummary = {
   bgg_rating: number | null;
   bgg_rank: number | null;
   weight: number | null;
+  my_rating: number | null;
+  play_count: number;
+  last_played_on: string | null;
+  acquisition_date: string | null;
 };
 
 export type ShortlistView =
@@ -53,11 +57,17 @@ export function getShortlist(db: Database, shareToken: string, deviceToken: stri
   );
 }
 
-export function joinShortlist(db: Database, shareToken: string, deviceToken: string, name: string) {
+export function joinShortlist(
+  db: Database,
+  shareToken: string,
+  deviceToken: string,
+  name: string,
+  preferredColor: ParticipantColor | null,
+) {
   return asAnon(db, (transaction) =>
     callFunction<ParticipantSummary | null>(
       transaction,
-      sql`select bg_shortlist_api.join_shortlist(${shareToken}, ${deviceToken}, ${name}) as result`,
+      sql`select bg_shortlist_api.join_shortlist(${shareToken}, ${deviceToken}, ${name}, ${preferredColor}::text) as result`,
     ),
   );
 }
