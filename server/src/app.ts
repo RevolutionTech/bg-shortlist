@@ -7,6 +7,7 @@ import { createFilterOptionsRoutes } from "./filter-options/routes";
 import { createFilterRoutes } from "./filters/routes";
 import { createGamesRoutes } from "./games/routes";
 import { createSettingsRoutes } from "./settings/routes";
+import { createShortlistRoutes } from "./shortlists/organizer-routes";
 import { createParticipantRoutes } from "./shortlists/participant-routes";
 
 export type AppDependencies = {
@@ -36,6 +37,7 @@ export function createApp({ db, verifyAccessToken }: AppDependencies) {
     .route("/filters", createFilterRoutes({ db, verifyAccessToken }))
     .route("/filter-options", createFilterOptionsRoutes({ db, verifyAccessToken }))
     .route("/settings", createSettingsRoutes({ db, verifyAccessToken }))
+    .route("/shortlists", createShortlistRoutes({ db, verifyAccessToken }))
     .route("/shortlists", createParticipantRoutes({ db }));
 }
 

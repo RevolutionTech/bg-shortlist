@@ -24,7 +24,7 @@ export type GameSummary = {
   acquisitionDate: string | null;
 };
 
-const SORT_EXPRESSIONS: Record<Sort, SQL> = {
+export const SORT_EXPRESSIONS: Record<Sort, SQL> = {
   name: sql.raw("g.name"),
   year: sql.raw("g.year_published"),
   bggRank: sql.raw("g.bgg_rank"),
@@ -37,7 +37,7 @@ const SORT_EXPRESSIONS: Record<Sort, SQL> = {
   acquisitionDate: sql.raw("mine.acquisition_date"),
 };
 
-async function readContext(transaction: Transaction) {
+export async function readContext(transaction: Transaction) {
   const [settings] = await transaction.execute<{
     bgg_username: string;
     sufficient_votes: number;
@@ -88,17 +88,15 @@ export async function countGames(
   return row?.total ?? 0;
 }
 
-export function pageQuery(
-  where: SQL,
-  context: { bggUsername: string },
-  options: Pick<SearchOptions, "sort" | "direction" | "limit" | "offset">,
-) {
-  const direction = sql.raw(options.direction === "asc" ? "asc" : "desc");
+/** The columns of `GameSummary`, over `bgg.games g` and the joins of `gameSummaryJoins`. */
+export const GAME_SUMMARY_COLUMNS =
+  sql.raw(`g.bgg_id, g.name, g.type, g.year_published, g.image_url,
+  g.min_players, g.max_players, g.min_playtime_minutes, g.max_playtime_minutes, g.bgg_rating,
+  g.bgg_rank, g.weight, mine.my_rating, played.play_count, played.last_played_on,
+  mine.acquisition_date`);
+
+export function gameSummaryJoins(context: { bggUsername: string }) {
   return sql`
-    select g.bgg_id, g.name, g.type, g.year_published, g.image_url, g.min_players, g.max_players,
-      g.min_playtime_minutes, g.max_playtime_minutes, g.bgg_rating, g.bgg_rank, g.weight,
-      mine.my_rating, played.play_count, played.last_played_on, mine.acquisition_date
-    from bgg.games g
     left join lateral (
       select max(ci.user_rating) as my_rating, max(ci.acquisition_date)::text as acquisition_date
       from bgg.collection_items ci
@@ -108,7 +106,57 @@ export function pageQuery(
       select coalesce(sum(p.quantity), 0)::integer as play_count, max(p.played_on)::text as last_played_on
       from bgg.plays p
       where p.bgg_id = g.bgg_id and p.username = ${context.bggUsername}
-    ) played on true
+    ) played on true`;
+}
+
+export type GameSummaryRow = {
+  bgg_id: number;
+  name: string;
+  type: GameSummary["type"];
+  year_published: number | null;
+  image_url: string | null;
+  min_players: number | null;
+  max_players: number | null;
+  min_playtime_minutes: number | null;
+  max_playtime_minutes: number | null;
+  bgg_rating: number | null;
+  bgg_rank: number | null;
+  weight: number | null;
+  my_rating: number | null;
+  play_count: number;
+  last_played_on: string | null;
+  acquisition_date: string | null;
+};
+
+export const toGameSummary = (row: GameSummaryRow): GameSummary => ({
+  bggId: row.bgg_id,
+  name: row.name,
+  type: row.type,
+  yearPublished: row.year_published,
+  imageUrl: row.image_url,
+  minPlayers: row.min_players,
+  maxPlayers: row.max_players,
+  minPlaytimeMinutes: row.min_playtime_minutes,
+  maxPlaytimeMinutes: row.max_playtime_minutes,
+  bggRating: row.bgg_rating,
+  bggRank: row.bgg_rank,
+  weight: row.weight,
+  myRating: row.my_rating,
+  playCount: row.play_count,
+  lastPlayedOn: row.last_played_on,
+  acquisitionDate: row.acquisition_date,
+});
+
+export function pageQuery(
+  where: SQL,
+  context: { bggUsername: string },
+  options: Pick<SearchOptions, "sort" | "direction" | "limit" | "offset">,
+) {
+  const direction = sql.raw(options.direction === "asc" ? "asc" : "desc");
+  return sql`
+    select ${GAME_SUMMARY_COLUMNS}
+    from bgg.games g
+    ${gameSummaryJoins(context)}
     where ${where}
     order by ${SORT_EXPRESSIONS[options.sort]} ${direction} nulls last, g.name asc, g.bgg_id asc
     limit ${options.limit}::integer offset ${options.offset}::integer
@@ -132,42 +180,7 @@ export async function searchGames(transaction: Transaction, options: SearchOptio
   const { context, where } = await compileWhereFor(transaction, options.filter, options.search);
   const [totalRow] = await transaction.execute<{ total: number }>(countQuery(where));
 
-  const rows = await transaction.execute<{
-    bgg_id: number;
-    name: string;
-    type: GameSummary["type"];
-    year_published: number | null;
-    image_url: string | null;
-    min_players: number | null;
-    max_players: number | null;
-    min_playtime_minutes: number | null;
-    max_playtime_minutes: number | null;
-    bgg_rating: number | null;
-    bgg_rank: number | null;
-    weight: number | null;
-    my_rating: number | null;
-    play_count: number;
-    last_played_on: string | null;
-    acquisition_date: string | null;
-  }>(pageQuery(where, context, options));
-
-  const games: GameSummary[] = rows.map((row) => ({
-    bggId: row.bgg_id,
-    name: row.name,
-    type: row.type,
-    yearPublished: row.year_published,
-    imageUrl: row.image_url,
-    minPlayers: row.min_players,
-    maxPlayers: row.max_players,
-    minPlaytimeMinutes: row.min_playtime_minutes,
-    maxPlaytimeMinutes: row.max_playtime_minutes,
-    bggRating: row.bgg_rating,
-    bggRank: row.bgg_rank,
-    weight: row.weight,
-    myRating: row.my_rating,
-    playCount: row.play_count,
-    lastPlayedOn: row.last_played_on,
-    acquisitionDate: row.acquisition_date,
-  }));
+  const rows = await transaction.execute<GameSummaryRow>(pageQuery(where, context, options));
+  const games = rows.map(toGameSummary);
   return { total: totalRow?.total ?? 0, games };
 }
