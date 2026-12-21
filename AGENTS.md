@@ -18,6 +18,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/lib/queries.ts`: TanStack Query hooks for every API call of the games page.
   - `src/routes/index.tsx`: the games page. The search text, sort, filter and loaded saved filter are search params in the address. `src/games/search-params.ts` validates them.
   - `src/filters/`: pure filter logic with unit tests. `tree.ts` (tree changes by path), `summary.ts` (plain text of a filter), `chips.ts`, `criteria.ts` (labels). It imports the Zod schema from `server/src/filters/definition.ts`. Do not copy the schema.
+  - `src/components/shortlists/`: the shortlists list, the shortlist page and its dialogs. `src/lib/shortlist-queries.ts` has their hooks. `src/components/app-shell.tsx` is the header with the navigation and the account menu.
   - `src/components/games/`: the games page (list, chips, sort, views). `src/components/filter/`: the filter editor, one sheet per criterion (`criterion-forms.tsx`), the value picker, and the saved filter dialogs.
   - `src/test/fake-server.ts`: a fake of the server at the fetch boundary for component tests.
 - `server/`: Hono API server. All routes are under `/api`.
@@ -33,7 +34,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/games/`: `/api/games/count` and `/api/games/search` (with the `search` text). `sorts.ts` is shared with the client.
   - `src/filter-options/`: `/api/filter-options` (values to pick from) and `/api/filter-options/available` (values that give results).
   - `src/settings/`: `/api/settings/chips`.
-  - `src/shortlists/`: participant routes. They only call the functions in `bg_shortlist_api`.
+  - `src/shortlists/`: `participant-routes.ts` calls only the functions in `bg_shortlist_api`. `organizer-routes.ts` is the organizer API (`shortlist-service.ts`, `shortlist-update.ts`). Both share the base path `/api/shortlists`, so the organizer routes check the token on each route, and `GET` of one shortlist matches only UUIDs. See `docs/decisions/0006-shortlists.md`.
   - `drizzle/`: SQL migrations. Do not edit `drizzle/meta/`. Triggers, grants and functions are custom migrations (`pnpm db:generate --custom --name <name>`).
   - `src/test/`: integration tests and their helpers. They run on the `bg_shortlist_test` database. `organizer-client.ts` builds filters and calls the API as the organizer.
 - `e2e/`: Playwright tests. See `e2e/README.md`.
