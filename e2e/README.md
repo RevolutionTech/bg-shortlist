@@ -7,7 +7,7 @@ pnpm --filter @bg-shortlist/e2e exec playwright install chromium firefox webkit 
 pnpm test:e2e
 ```
 
-Playwright sets up the `bg_shortlist_e2e` database and the test organizer before the tests. It starts its own server and client on ports 3100 and 5273. The server accepts only the user in `ORGANIZER_USER_ID`. The default is the ID that `pnpm organizer:create-test` uses. If your local Supabase has a test organizer with another ID, run `ORGANIZER_USER_ID=<that ID> pnpm test:e2e`.
+Playwright sets up the `bg_shortlist_e2e` database and the test organizer before the tests. It starts its own server and client on ports 3100 and 5273. The server accepts only the user in `ORGANIZER_USER_ID`. The tests read the ID from the shell variable, then from `server/.env`, then use the ID that `pnpm organizer:create-test` creates (the value in `server/.env.example`). If your local test organizer has another ID, set `ORGANIZER_USER_ID` in `server/.env`.
 
 ## Projects
 
