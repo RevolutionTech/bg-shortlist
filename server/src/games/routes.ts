@@ -1,0 +1,56 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import type { AccessTokenVerifier } from "../auth/access-token";
+import { createOrganizerOnly, type OrganizerVariables } from "../auth/organizer-only";
+import type { Database } from "../db/client";
+import { asOrganizer } from "../db/roles";
+import { filterDefinitionSchema } from "../filters/definition";
+import { FilterRefusal } from "../filters/errors";
+import { jsonBody } from "../validation";
+import { countGames, SORTS, searchGames } from "./search";
+
+const countBodySchema = z.object({ filter: filterDefinitionSchema.optional() });
+
+const searchBodySchema = z.object({
+  filter: filterDefinitionSchema.optional(),
+  sort: z.enum(SORTS).default("name"),
+  direction: z.enum(["asc", "desc"]).default("asc"),
+  limit: z.number().int().min(1).max(200).default(50),
+  offset: z.number().int().min(0).max(1_000_000).default(0),
+});
+
+export type GamesRoutesDependencies = {
+  db: Database;
+  verifyAccessToken: AccessTokenVerifier;
+};
+
+export function createGamesRoutes({ db, verifyAccessToken }: GamesRoutesDependencies) {
+  const organizerOnly = createOrganizerOnly(verifyAccessToken);
+
+  return new Hono<{ Variables: OrganizerVariables }>()
+    .use(organizerOnly)
+    .post("/count", jsonBody(countBodySchema), async (c) => {
+      const { filter } = c.req.valid("json");
+      try {
+        const count = await asOrganizer(db, c.get("organizerClaims"), (transaction) =>
+          countGames(transaction, filter),
+        );
+        return c.json({ count }, 200);
+      } catch (error) {
+        if (error instanceof FilterRefusal) return c.json(error.body, error.status);
+        throw error;
+      }
+    })
+    .post("/search", jsonBody(searchBodySchema), async (c) => {
+      const options = c.req.valid("json");
+      try {
+        const result = await asOrganizer(db, c.get("organizerClaims"), (transaction) =>
+          searchGames(transaction, options),
+        );
+        return c.json(result, 200);
+      } catch (error) {
+        if (error instanceof FilterRefusal) return c.json(error.body, error.status);
+        throw error;
+      }
+    });
+}
