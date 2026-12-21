@@ -1,14 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SharedShortlistPage } from "@/components/participant/shared-shortlist-page";
+import { validateShareSearch } from "@/participant/share-search-params";
 
 export const Route = createFileRoute("/s/$shareToken")({
-  component: SharedShortlistPage,
+  validateSearch: validateShareSearch,
+  component: SharedShortlistRoute,
 });
 
-function SharedShortlistPage() {
+function SharedShortlistRoute() {
+  const { shareToken } = Route.useParams();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 py-6">
-      <h1 className="text-xl font-semibold">Shortlist</h1>
-      <p className="text-muted-foreground">The shortlist page is coming soon.</p>
-    </div>
+    <SharedShortlistPage
+      shareToken={shareToken}
+      search={search}
+      onSearchChange={(next) => navigate({ search: next, replace: true })}
+    />
   );
 }

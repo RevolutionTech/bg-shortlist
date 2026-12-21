@@ -1,9 +1,7 @@
-import { SORTS } from "@bg-shortlist/server/games/sorts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
   EllipsisIcon,
+  ExternalLinkIcon,
   PencilIcon,
   PlusIcon,
   ShareIcon,
@@ -18,7 +16,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SORT_LABELS } from "@/games/game-display";
 import { ApiError } from "@/lib/api-error";
 import {
   type ShortlistSort,
@@ -40,12 +37,10 @@ import { EditShortlistDialog } from "./edit-shortlist-dialog";
 import { ResponsesPanel } from "./responses-panel";
 import { ShareDialog } from "./share-dialog";
 import { ShortlistGameList } from "./shortlist-game-list";
+import { SortControl } from "./sort-control";
 import { UpdateDialog } from "./update-dialog";
 
 type Dialog = "edit" | "share" | "open" | "delete" | "add" | "update" | null;
-
-const SORT_CHOICES: ShortlistSort[] = ["votes", ...SORTS];
-const sortLabel = (sort: ShortlistSort) => (sort === "votes" ? "Votes" : SORT_LABELS[sort]);
 
 export function ShortlistPage({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -135,6 +130,11 @@ export function ShortlistPage({ id }: { id: string }) {
         <Button variant="outline" onClick={() => setDialog("share")}>
           <ShareIcon /> Share
         </Button>
+        <Button variant="outline" asChild>
+          <Link to="/s/$shareToken" params={{ shareToken: detail.shareToken }}>
+            <ExternalLinkIcon /> Open participant page
+          </Link>
+        </Button>
         {isWide && canChange && (
           <Button variant="outline" onClick={() => setDialog("edit")}>
             <PencilIcon /> Edit details
@@ -204,35 +204,12 @@ export function ShortlistPage({ id }: { id: string }) {
           </Button>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <label className="sr-only" htmlFor="shortlist-sort">
-          Sort by
-        </label>
-        <select
-          id="shortlist-sort"
-          value={sort}
-          onChange={(event) => changeSort(event.target.value as ShortlistSort)}
-          className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2 text-base md:flex-none md:text-sm"
-        >
-          {SORT_CHOICES.map((value) => (
-            <option key={value} value={value}>
-              {sortLabel(value)}
-            </option>
-          ))}
-        </select>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={
-            direction === "asc"
-              ? "Ascending. Switch to descending."
-              : "Descending. Switch to ascending."
-          }
-          onClick={() => setDirection(direction === "asc" ? "desc" : "asc")}
-        >
-          {direction === "asc" ? <ArrowUpIcon /> : <ArrowDownIcon />}
-        </Button>
-      </div>
+      <SortControl
+        sort={sort}
+        direction={direction}
+        onSortChange={changeSort}
+        onDirectionChange={setDirection}
+      />
 
       {errorMessage && (
         <p role="alert" className="text-sm text-destructive">

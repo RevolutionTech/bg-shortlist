@@ -1,4 +1,10 @@
 import type { FilterDefinition } from "@bg-shortlist/server/filters/definition";
+import type {
+  OpenShareView,
+  ShareGame,
+  ShareParticipant,
+  ShareView,
+} from "@/lib/participant-queries";
 import type { FilterOptions, FilterUsages, GameSummary } from "@/lib/queries";
 import type { ShortlistDetail, ShortlistGame, UpdateCheck } from "@/lib/shortlist-queries";
 import { type RecordedRequest, stubApi } from "./render-app";
@@ -82,7 +88,50 @@ export function makeShortlist(
   };
 }
 
+export function makeShareGame(
+  bggId: number,
+  name: string,
+  changes: Partial<ShareGame> = {},
+): ShareGame {
+  return {
+    bgg_id: bggId,
+    name,
+    year_published: 2010,
+    min_players: 2,
+    max_players: 4,
+    min_playtime_minutes: 30,
+    max_playtime_minutes: 60,
+    image_url: null,
+    bgg_rating: 7.5,
+    bgg_rank: 100,
+    weight: 2.5,
+    my_rating: null,
+    play_count: 0,
+    last_played_on: null,
+    acquisition_date: null,
+    ...changes,
+  };
+}
+
+export function makeShareView(changes: Partial<OpenShareView> = {}): OpenShareView {
+  return {
+    status: "open",
+    name: "Friday game night",
+    start_date: "2999-05-01",
+    end_date: "2999-05-02",
+    location: null,
+    note: null,
+    games: [],
+    participants: [],
+    interests: [],
+    me: null,
+    ...changes,
+  };
+}
+
 export type FakeServerOptions = {
+  /** The share pages by share token. The fake keeps the joins and marks in memory. */
+  shares?: Record<string, ShareView>;
   email?: string;
   games?: GameSummary[];
   /** The answer to a count. The default is the number of games. */
@@ -116,6 +165,78 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
   let nextId = 1;
   const shortlists = (settings.shortlists ?? []).map((shortlist) => ({ ...shortlist }));
   const updates = { ...settings.updates };
+
+  const shares = new Map(
+    Object.entries(settings.shares ?? {}).map(([token, view]) => [token, structuredClone(view)]),
+  );
+  const participantIdOfDevice = new Map<string, string>();
+  const fakeColors = [
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "cyan",
+    "blue",
+    "purple",
+    "pink",
+    "brown",
+  ] as const;
+
+  function respondToShare(
+    pathname: string,
+    method: string,
+    request: RecordedRequest,
+  ): Response | null {
+    const match = pathname.match(/^\/api\/share\/([^/]+)(?:\/(participant)|\/interests\/(\d+))?$/);
+    if (!match) return null;
+    const view = shares.get(match[1] as string);
+    if (!view) return Response.json({ error: "Shortlist not found." }, { status: 404 });
+    const deviceToken = request.headers.get("x-device-token") ?? "";
+    const body = (request.json ?? {}) as Record<string, unknown>;
+    if (view.status === "draft") {
+      return method === "GET"
+        ? Response.json(view)
+        : Response.json({ error: "Shortlist not found." }, { status: 404 });
+    }
+    const myId = participantIdOfDevice.get(`${match[1]}:${deviceToken}`);
+    const me = view.participants.find((person) => person.id === myId) ?? null;
+
+    if (method === "GET" && !match[2] && !match[3]) return Response.json({ ...view, me });
+    if (view.status === "past")
+      return Response.json({ error: "Shortlist not found." }, { status: 404 });
+
+    if (match[2] === "participant" && method === "POST") {
+      if (me) return Response.json(me);
+      const taken = new Set(view.participants.map((person) => person.color));
+      const preferred = fakeColors.find((color) => color === body.preferredColor);
+      const color =
+        preferred && !taken.has(preferred)
+          ? preferred
+          : (fakeColors.find((candidate) => !taken.has(candidate)) ?? "red");
+      const created: ShareParticipant = {
+        id: `participant-${nextId++}`,
+        name: String(body.name),
+        color,
+      };
+      view.participants.push(created);
+      participantIdOfDevice.set(`${match[1]}:${deviceToken}`, created.id);
+      return Response.json(created);
+    }
+    if (!me) return Response.json({ error: "Shortlist not found." }, { status: 404 });
+    if (match[2] === "participant" && method === "PATCH") {
+      me.name = String(body.name);
+      return Response.json(me);
+    }
+    if (match[3] && method === "PUT") {
+      const bggId = Number(match[3]);
+      view.interests = view.interests.filter(
+        (interest) => !(interest.participant_id === me.id && interest.bgg_id === bggId),
+      );
+      if (body.interested) view.interests.push({ participant_id: me.id, bgg_id: bggId });
+      return Response.json({ interested: Boolean(body.interested) });
+    }
+    return null;
+  }
 
   const options: FilterOptions = { ...EMPTY_OPTIONS, ...settings.options };
   const allGames = settings.games ?? [];
@@ -254,6 +375,12 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     if (failure >= 0) {
       const [entry] = failures.splice(failure, 1);
       return Response.json(entry?.body, { status: entry?.status });
+    }
+
+    const shareResponse = respondToShare(pathname, method, request);
+    if (shareResponse) return shareResponse;
+    if (pathname.startsWith("/api/share/")) {
+      return Response.json({ error: "Shortlist not found." }, { status: 404 });
     }
 
     if (pathname === "/api/me")

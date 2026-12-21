@@ -26,19 +26,20 @@ const requiredDeviceTokenValidator = validator("header", (headers, c) => {
       400,
     );
   }
-  return { deviceToken };
+  // The key is the header name, so the typed client sends the header under its real name.
+  return { "x-device-token": deviceToken };
 });
 
 const optionalDeviceTokenValidator = validator("header", (headers, c) => {
   const deviceToken = headers["x-device-token"];
-  if (deviceToken === undefined) return { deviceToken: null };
+  if (deviceToken === undefined) return {};
   if (!DEVICE_TOKEN_PATTERN.test(deviceToken)) {
     return c.json(
       { error: "X-Device-Token must have 32 to 128 letters, digits, - or _." as const },
       400,
     );
   }
-  return { deviceToken };
+  return { "x-device-token": deviceToken };
 });
 
 const nameBodyValidator = validator("json", async (body: unknown, c) => {
@@ -53,6 +54,8 @@ const nameBodyValidator = validator("json", async (body: unknown, c) => {
   return { name };
 });
 
+type JoinBody = { name: string; preferredColor?: ParticipantColor | null };
+
 const joinBodyValidator = validator("json", async (body: unknown, c) => {
   const rawName = (body as { name?: unknown } | null)?.name;
   const name = typeof rawName === "string" ? rawName.trim() : "";
@@ -61,11 +64,12 @@ const joinBodyValidator = validator("json", async (body: unknown, c) => {
     return c.json({ error: `Give a name of 1 to ${MAX_NAME_LENGTH} characters.` as const }, 400);
   }
   const rawColor = (body as { preferredColor?: unknown } | null)?.preferredColor;
-  if (rawColor === undefined || rawColor === null) return { name, preferredColor: null };
+  if (rawColor === undefined || rawColor === null)
+    return { name, preferredColor: null } as JoinBody;
   if (!PARTICIPANT_COLORS.includes(rawColor as ParticipantColor)) {
     return c.json({ error: "Give a color from the palette." as const }, 400);
   }
-  return { name, preferredColor: rawColor as ParticipantColor };
+  return { name, preferredColor: rawColor as ParticipantColor } as JoinBody;
 });
 
 const interestValidator = validator("json", (body: unknown, c) => {
@@ -96,7 +100,7 @@ export function createParticipantRoutes({ db }: ParticipantRoutesDependencies) {
   return new Hono()
     .get("/:shareToken", shareTokenValidator, optionalDeviceTokenValidator, async (c) => {
       const { shareToken } = c.req.valid("param");
-      const { deviceToken } = c.req.valid("header");
+      const deviceToken = c.req.valid("header")["x-device-token"] ?? null;
       const view = await getShortlist(db, shareToken, deviceToken);
       return view ? c.json(view, 200) : c.json(NOT_FOUND, 404);
     })
@@ -107,9 +111,15 @@ export function createParticipantRoutes({ db }: ParticipantRoutesDependencies) {
       joinBodyValidator,
       async (c) => {
         const { shareToken } = c.req.valid("param");
-        const { deviceToken } = c.req.valid("header");
+        const deviceToken = c.req.valid("header")["x-device-token"];
         const { name, preferredColor } = c.req.valid("json");
-        const participant = await joinShortlist(db, shareToken, deviceToken, name, preferredColor);
+        const participant = await joinShortlist(
+          db,
+          shareToken,
+          deviceToken,
+          name,
+          preferredColor ?? null,
+        );
         return participant ? c.json(participant, 200) : c.json(NOT_FOUND, 404);
       },
     )
@@ -120,7 +130,7 @@ export function createParticipantRoutes({ db }: ParticipantRoutesDependencies) {
       nameBodyValidator,
       async (c) => {
         const { shareToken } = c.req.valid("param");
-        const { deviceToken } = c.req.valid("header");
+        const deviceToken = c.req.valid("header")["x-device-token"];
         const { name } = c.req.valid("json");
         const participant = await renameParticipant(db, shareToken, deviceToken, name);
         return participant ? c.json(participant, 200) : c.json(NOT_FOUND, 404);
@@ -133,7 +143,7 @@ export function createParticipantRoutes({ db }: ParticipantRoutesDependencies) {
       interestValidator,
       async (c) => {
         const { shareToken, bggId } = c.req.valid("param");
-        const { deviceToken } = c.req.valid("header");
+        const deviceToken = c.req.valid("header")["x-device-token"];
         const { interested } = c.req.valid("json");
         const changed = await setInterest(db, shareToken, deviceToken, bggId, interested);
         return changed ? c.json({ interested }, 200) : c.json(NOT_FOUND, 404);
