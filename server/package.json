@@ -16,6 +16,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:setup": "tsx --env-file-if-exists=.env scripts/db-setup.ts",
+    "db:setup:perf": "tsx --env-file-if-exists=.env scripts/db-setup-perf.ts",
+    "test:perf": "vitest run --config vitest.perf.config.ts",
     "organizer:create-test": "tsx --env-file-if-exists=.env scripts/create-test-organizer.ts"
   },
   "dependencies": {
