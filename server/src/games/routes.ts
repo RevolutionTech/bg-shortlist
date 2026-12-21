@@ -7,7 +7,7 @@ import { asOrganizer } from "../db/roles";
 import { filterDefinitionSchema } from "../filters/definition";
 import { FilterRefusal } from "../filters/errors";
 import { jsonBody } from "../validation";
-import { countGames, searchGames } from "./search";
+import { countGames, pickRandomGame, searchGames } from "./search";
 import { SORTS } from "./sorts";
 
 export const searchTextSchema = z.string().trim().min(1).max(100);
@@ -43,6 +43,18 @@ export function createGamesRoutes({ db, verifyAccessToken }: GamesRoutesDependen
           countGames(transaction, filter, search),
         );
         return c.json({ count }, 200);
+      } catch (error) {
+        if (error instanceof FilterRefusal) return c.json(error.body, error.status);
+        throw error;
+      }
+    })
+    .post("/random", jsonBody(countBodySchema), async (c) => {
+      const { filter, search } = c.req.valid("json");
+      try {
+        const game = await asOrganizer(db, c.get("organizerClaims"), (transaction) =>
+          pickRandomGame(transaction, filter, search),
+        );
+        return c.json({ game }, 200);
       } catch (error) {
         if (error instanceof FilterRefusal) return c.json(error.body, error.status);
         throw error;

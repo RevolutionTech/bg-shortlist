@@ -170,3 +170,24 @@ export function useAvailableValues(
       ).values,
   });
 }
+
+/**
+ * Picks one game from all results of the query. It runs when the hook mounts and again on
+ * `refetch`. Nothing is cached, so every pick is new.
+ */
+export function useRandomGame({ filter, search }: GameQuery) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["random-game", filterForRequest(filter) ?? null, search ?? null],
+    gcTime: 0,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async () =>
+      (
+        await readSuccess<{ game: GameSummary | null }>(
+          await api.api.games.random.$post({ json: { filter: filterForRequest(filter), search } }),
+        )
+      ).game,
+  });
+}

@@ -138,6 +138,8 @@ export type FakeServerOptions = {
   countFor?: (body: { filter?: FilterDefinition; search?: string }) => number;
   /** The games that a search returns. The default is every game. */
   gamesFor?: (body: { filter?: FilterDefinition; search?: string }) => GameSummary[];
+  /** The game of a random pick. The default takes the matching games in turn. */
+  randomFor?: (matching: GameSummary[]) => GameSummary | null;
   options?: Partial<FilterOptions>;
   availableValues?: (body: {
     option: string;
@@ -238,6 +240,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     return null;
   }
 
+  let randomPickCount = 0;
   const options: FilterOptions = { ...EMPTY_OPTIONS, ...settings.options };
   const allGames = settings.games ?? [];
 
@@ -397,6 +400,13 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
         total: matching.length,
         games: matching.slice(offset, offset + limit),
       });
+    }
+    if (pathname === "/api/games/random") {
+      const matching = settings.gamesFor ? settings.gamesFor(body) : allGames;
+      const game = settings.randomFor
+        ? settings.randomFor(matching)
+        : (matching[randomPickCount++ % Math.max(matching.length, 1)] ?? null);
+      return Response.json({ game });
     }
     if (pathname === "/api/filter-options" && method === "GET") return Response.json(options);
     if (pathname === "/api/filter-options/available") {

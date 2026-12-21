@@ -7,6 +7,7 @@ import { SORTS, type Sort } from "@bg-shortlist/server/games/sorts";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  DicesIcon,
   FilterIcon,
   LayoutGridIcon,
   ListIcon,
@@ -53,6 +54,7 @@ import { FilterEditor } from "../filter/filter-editor";
 import { CreateShortlistDialog } from "../shortlists/create-shortlist-dialog";
 import { ChipRow } from "./chip-row";
 import { GameList } from "./game-list";
+import { RandomGameDialog } from "./random-game-dialog";
 
 type CriterionTarget =
   | { mode: "add"; criterion: CriterionName; parent: NodePath }
@@ -131,6 +133,7 @@ export function GamesPage({
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isEditingChips, setIsEditingChips] = useState(false);
   const [isCreatingShortlist, setIsCreatingShortlist] = useState(false);
+  const [isPickingRandom, setIsPickingRandom] = useState(false);
   const [criterionTarget, setCriterionTarget] = useState<CriterionTarget | null>(null);
 
   const sort: Sort = params.sort ?? DEFAULT_SORT;
@@ -269,6 +272,14 @@ export function GamesPage({
             {isChanged && <span className="text-muted-foreground"> · changed</span>}
           </p>
         )}
+        <Button
+          variant="outline"
+          className="ml-auto"
+          disabled={!count.data}
+          onClick={() => setIsPickingRandom(true)}
+        >
+          <DicesIcon /> Random game
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -420,6 +431,10 @@ export function GamesPage({
           hasSearchText={searchText !== undefined}
           onClose={() => setIsCreatingShortlist(false)}
         />
+      )}
+
+      {isPickingRandom && (
+        <RandomGameDialog query={query} onClose={() => setIsPickingRandom(false)} />
       )}
 
       {isEditingChips && (
