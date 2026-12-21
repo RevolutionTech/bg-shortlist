@@ -3,21 +3,7 @@ import type { Transaction } from "../db/roles";
 import { compileFilter } from "../filters/compile";
 import type { FilterDefinition } from "../filters/definition";
 import { expandSavedFilters } from "../filters/resolve-references";
-
-export const SORTS = [
-  "name",
-  "year",
-  "bggRank",
-  "bggRating",
-  "myRating",
-  "weight",
-  "playingTime",
-  "playCount",
-  "lastPlay",
-  "acquisitionDate",
-] as const;
-export type Sort = (typeof SORTS)[number];
-export type Direction = "asc" | "desc";
+import type { Direction, Sort } from "./sorts";
 
 export type GameSummary = {
   bggId: number;

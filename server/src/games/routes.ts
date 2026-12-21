@@ -7,7 +7,8 @@ import { asOrganizer } from "../db/roles";
 import { filterDefinitionSchema } from "../filters/definition";
 import { FilterRefusal } from "../filters/errors";
 import { jsonBody } from "../validation";
-import { countGames, SORTS, searchGames } from "./search";
+import { countGames, searchGames } from "./search";
+import { SORTS } from "./sorts";
 
 export const searchTextSchema = z.string().trim().min(1).max(100);
 
