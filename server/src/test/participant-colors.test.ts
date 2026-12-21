@@ -32,24 +32,24 @@ function countByColor(colors: string[]) {
 }
 
 describe("participant colors", () => {
-  it("gives 12 participants 12 different colors, all from the palette", async () => {
+  it("gives 9 participants 9 different colors, all from the palette", async () => {
     const shortlist = await context.seedShortlist();
     const colors: string[] = [];
-    for (let number = 1; number <= 12; number++) {
+    for (let number = 1; number <= 9; number++) {
       colors.push((await join(shortlist.shareToken, `Player ${number}`)).color);
     }
     expect([...colors].sort()).toEqual([...PARTICIPANT_COLORS].sort());
   });
 
-  it("repeats a color that was used once for the 13th participant, and no color a third time", async () => {
+  it("repeats a color that was used once for the 10th participant, and no color a third time", async () => {
     const shortlist = await context.seedShortlist();
     const colors: string[] = [];
-    for (let number = 1; number <= 13; number++) {
+    for (let number = 1; number <= 10; number++) {
       colors.push((await join(shortlist.shareToken, `Player ${number}`)).color);
     }
     const counts = countByColor(colors);
-    expect(counts.size).toBe(12);
-    expect([...counts.values()].sort()).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2]);
+    expect(counts.size).toBe(9);
+    expect([...counts.values()].sort()).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 2]);
   });
 
   it("gives a participant a different color than a participant with the same name, even when that color is the least used", async () => {
@@ -80,15 +80,15 @@ describe("participant colors", () => {
     expect(second.name).toBe("alex");
   });
 
-  it("still joins the 13th person with the same name, because every color is taken", async () => {
+  it("still joins the 10th person with the same name, because every color is taken", async () => {
     const shortlist = await context.seedShortlist();
     for (const color of PARTICIPANT_COLORS) {
       await context.seedParticipant(shortlist.id, { name: "Alex", color });
     }
 
-    const thirteenth = await join(shortlist.shareToken, "Alex");
+    const tenth = await join(shortlist.shareToken, "Alex");
 
-    expect(PARTICIPANT_COLORS).toContain(thirteenth.color);
+    expect(PARTICIPANT_COLORS).toContain(tenth.color);
   });
 
   it("returns the same participant when one device joins twice", async () => {
@@ -105,12 +105,12 @@ describe("participant colors", () => {
   it("counts colors for each shortlist on its own", async () => {
     const first = await context.seedShortlist();
     const second = await context.seedShortlist();
-    for (let number = 1; number <= 12; number++) {
+    for (let number = 1; number <= 9; number++) {
       await join(first.shareToken, `Player ${number}`);
     }
 
     const colors: string[] = [];
-    for (let number = 1; number <= 12; number++) {
+    for (let number = 1; number <= 9; number++) {
       colors.push((await join(second.shareToken, `Player ${number}`)).color);
     }
 

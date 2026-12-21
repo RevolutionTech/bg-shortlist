@@ -17,6 +17,7 @@ The organizer turns a filter into a shortlist for one event. This record lists t
 - **Past is read-only.** Every change except delete answers 409 `shortlist_past`. The organizer may set the end date of an Open shortlist before today. It is then Past at once.
 - **Responded** means a participant has at least one mark on an active game. A participant with no such mark has not responded.
 - **Share link** is `<origin>/s/<share token>`. The QR code shows only for an Open shortlist.
+- **Participant colors.** There are 9 colors that differ clearly from each other: red, orange, yellow, green, cyan, blue, purple, pink, brown. A new participant gets a color that few people use on the shortlist. A color is never the only cue: the name is always shown. The color is not the same as that of another participant with the same name, unless all colors are in use.
 - **The app does not store which games the organizer selects.**
 
 ## Consequences

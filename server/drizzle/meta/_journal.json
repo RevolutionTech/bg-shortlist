@@ -50,6 +50,13 @@
       "when": 1797824658209,
       "tag": "0006_chips_default",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797836837494,
+      "tag": "0007_distinct_participant_colors",
+      "breakpoints": true
     }
   ]
 }
