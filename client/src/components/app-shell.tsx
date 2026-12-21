@@ -1,16 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { UserIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useApi } from "@/lib/queries";
+import { useApi, useSyncStatus } from "@/lib/queries";
+import { hasSyncProblem, SyncStatusDialog, TimeText } from "./sync-status-dialog";
 
 const NAV_LINK =
   "rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted [&.active]:bg-muted [&.active]:text-foreground";
@@ -33,6 +35,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
   });
 
+  const syncStatus = useSyncStatus();
+  const [isShowingSyncStatus, setIsShowingSyncStatus] = useState(false);
+  const hasProblem = hasSyncProblem(syncStatus.data);
+
   async function handleSignOut() {
     await auth.signOut();
     queryClient.clear();
@@ -53,13 +59,39 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" aria-label="Account">
+            <Button
+              variant="outline"
+              size="sm"
+              className="relative"
+              aria-label={hasProblem ? "Account, a sync failed" : "Account"}
+            >
               <UserIcon />
               <span className="hidden md:inline">Account</span>
+              {hasProblem && (
+                <span
+                  aria-hidden
+                  className="absolute -top-1 -right-1 size-2.5 rounded-full bg-amber-500 ring-2 ring-background"
+                />
+              )}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {organizer.data?.email && <DropdownMenuLabel>{organizer.data.email}</DropdownMenuLabel>}
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="font-normal">
+              {syncStatus.data?.lastSuccessfulSyncAt ? (
+                <>
+                  Data synced <TimeText isoTime={syncStatus.data.lastSuccessfulSyncAt} />
+                </>
+              ) : (
+                "Data not synced yet"
+              )}
+            </DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => setIsShowingSyncStatus(true)}>
+              Sync status
+              {hasProblem && <span className="ml-auto text-xs text-amber-600">Problem</span>}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={handleSignOut}>Sign out</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -72,6 +104,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {children}
+
+      {isShowingSyncStatus && (
+        <SyncStatusDialog status={syncStatus.data} onClose={() => setIsShowingSyncStatus(false)} />
+      )}
     </div>
   );
 }

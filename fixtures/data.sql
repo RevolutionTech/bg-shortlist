@@ -238,3 +238,12 @@ insert into where_to_play.collection_games (collection_id, bgg_id) values
   (9002, 900902), (9002, 900903),
   (9003, 900903),
   (9004, 900501), (9004, 900502), (9004, 900503), (9004, 900504), (9004, 900505), (9004, 900506);
+
+-- Sync runs for the sync status. "collection" last succeeded. "plays" last failed, after an older
+-- success. "tags" failed once, before its last success, so its error stays hidden.
+insert into bgg.sync_runs (job, started_at, finished_at, status, error) values
+  ('collection', '2026-01-02 08:00+00', '2026-01-02 08:05+00', 'succeeded', null),
+  ('plays', '2026-01-01 08:00+00', '2026-01-01 08:05+00', 'succeeded', null),
+  ('plays', '2026-01-02 08:00+00', '2026-01-02 08:01+00', 'failed', 'BGG answered 429 Too Many Requests'),
+  ('tags', '2026-01-01 08:00+00', '2026-01-01 08:01+00', 'failed', 'Old error that is hidden'),
+  ('tags', '2026-01-02 08:00+00', '2026-01-02 08:03+00', 'succeeded', null);

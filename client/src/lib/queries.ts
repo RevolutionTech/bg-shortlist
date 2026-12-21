@@ -34,6 +34,7 @@ export type SavedFilterSummary = InferResponseType<
 >["filters"][number];
 export type SavedFilter = InferResponseType<Client["filters"][":id"]["$get"], 200>;
 export type FilterUsages = InferResponseType<Client["filters"][":id"]["usages"]["$get"], 200>;
+export type SyncStatus = InferResponseType<Client["sync-status"]["$get"], 200>;
 export type GameSummary = InferResponseType<
   Client["games"]["search"]["$post"],
   200
@@ -189,5 +190,14 @@ export function useRandomGame({ filter, search }: GameQuery) {
           await api.api.games.random.$post({ json: { filter: filterForRequest(filter), search } }),
         )
       ).game,
+  });
+}
+
+export function useSyncStatus() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["sync-status"],
+    staleTime: 60_000,
+    queryFn: async () => readSuccess<SyncStatus>(await api.api["sync-status"].$get()),
   });
 }

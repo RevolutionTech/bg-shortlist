@@ -10,6 +10,7 @@ import { createGamesRoutes } from "./games/routes";
 import { createSettingsRoutes } from "./settings/routes";
 import { createShortlistRoutes } from "./shortlists/organizer-routes";
 import { createParticipantRoutes } from "./shortlists/participant-routes";
+import { createSyncStatusRoutes } from "./sync-status/routes";
 
 export type AppDependencies = {
   db: Database;
@@ -46,6 +47,7 @@ export function createApp({
     .route("/filter-options", createFilterOptionsRoutes({ db, verifyAccessToken }))
     .route("/settings", createSettingsRoutes({ db, verifyAccessToken }))
     .route("/shortlists", createShortlistRoutes({ db, verifyAccessToken }))
+    .route("/sync-status", createSyncStatusRoutes({ db, verifyAccessToken }))
     .route("/share", createParticipantRoutes({ db }));
 }
 
