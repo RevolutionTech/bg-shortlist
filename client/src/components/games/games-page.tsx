@@ -10,21 +10,14 @@ import {
   FilterIcon,
   LayoutGridIcon,
   ListIcon,
+  PlusIcon,
   Rows3Icon,
   SearchIcon,
-  UserIcon,
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { buildChips, type Chip } from "@/filters/chips";
 import type { NameLookup } from "@/filters/summary";
@@ -57,6 +50,7 @@ import { cn } from "@/lib/utils";
 import { CriterionSheet } from "../filter/criterion-sheet";
 import { EditChipsDialog } from "../filter/edit-chips-dialog";
 import { FilterEditor } from "../filter/filter-editor";
+import { CreateShortlistDialog } from "../shortlists/create-shortlist-dialog";
 import { ChipRow } from "./chip-row";
 import { GameList } from "./game-list";
 
@@ -129,19 +123,14 @@ function SearchBox({
 export function GamesPage({
   params,
   onParamsChange,
-  accountEmail,
-  isSessionEnded,
-  onSignOut,
 }: {
   params: GamesSearchParams;
   onParamsChange: (changes: Partial<GamesSearchParams>) => void;
-  accountEmail: string | null;
-  isSessionEnded: boolean;
-  onSignOut: () => void;
 }) {
   const [view, setView] = useViewPreference();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isEditingChips, setIsEditingChips] = useState(false);
+  const [isCreatingShortlist, setIsCreatingShortlist] = useState(false);
   const [criterionTarget, setCriterionTarget] = useState<CriterionTarget | null>(null);
 
   const sort: Sort = params.sort ?? DEFAULT_SORT;
@@ -161,6 +150,14 @@ export function GamesPage({
   useEffect(() => {
     if (savedFilter.isError) onParamsChange({ saved: undefined });
   }, [savedFilter.isError, onParamsChange]);
+
+  // A link such as the one from a shortlist gives only the id. The filter comes from the saved copy.
+  const hasLinkOnlyId = params.saved !== undefined && params.filter === undefined;
+  useEffect(() => {
+    if (hasLinkOnlyId && savedFilter.data) {
+      onParamsChange({ filter: savedFilter.data.definition });
+    }
+  }, [hasLinkOnlyId, savedFilter.data, onParamsChange]);
 
   const names: NameLookup = useMemo(
     () => ({
@@ -236,28 +233,7 @@ export function GamesPage({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3 pb-10">
-      <header className="sticky top-0 z-10 -mx-3 flex items-center gap-2 border-b bg-background px-3 py-2">
-        <h1 className="mr-auto text-lg font-semibold">Board Game Shortlist</h1>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" aria-label="Account">
-              <UserIcon /> Account
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {accountEmail && <DropdownMenuLabel>{accountEmail}</DropdownMenuLabel>}
-            <DropdownMenuItem onSelect={onSignOut}>Sign out</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
-
-      {isSessionEnded && (
-        <p role="alert" className="rounded-lg bg-destructive/10 p-2 text-sm text-destructive">
-          Your session has ended. Sign out and sign in again.
-        </p>
-      )}
-
+    <>
       <SearchBox value={searchText ?? ""} onChange={(text) => onParamsChange({ q: text })} />
 
       <ChipRow
@@ -303,6 +279,9 @@ export function GamesPage({
         >
           {countText}
         </p>
+        <Button size="sm" onClick={() => setIsCreatingShortlist(true)}>
+          <PlusIcon /> Create shortlist
+        </Button>
         <label className="sr-only" htmlFor="sort-by">
           Sort by
         </label>
@@ -427,6 +406,22 @@ export function GamesPage({
         />
       )}
 
+      {isCreatingShortlist && (
+        <CreateShortlistDialog
+          source={
+            params.saved && savedFilter.data && !isChanged
+              ? { kind: "saved", id: params.saved, name: savedFilter.data.name }
+              : {
+                  kind: "filter",
+                  changedFrom: isChanged && loadedFilter ? loadedFilter.name : null,
+                }
+          }
+          filter={params.filter}
+          hasSearchText={searchText !== undefined}
+          onClose={() => setIsCreatingShortlist(false)}
+        />
+      )}
+
       {isEditingChips && (
         <EditChipsDialog
           chosen={chosenChips}
@@ -434,6 +429,6 @@ export function GamesPage({
           onClose={() => setIsEditingChips(false)}
         />
       )}
-    </div>
+    </>
   );
 }

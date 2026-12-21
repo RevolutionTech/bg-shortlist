@@ -26,3 +26,15 @@ export async function readSuccess<Body>(response: {
   }
   return (await response.json()) as Body;
 }
+
+/** Throws an `ApiError` when the response is not a success. For answers that have no body. */
+export async function readNoContent(response: {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+}): Promise<void> {
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(response.status, body);
+  }
+}
