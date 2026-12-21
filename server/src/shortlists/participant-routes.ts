@@ -42,27 +42,26 @@ const optionalDeviceTokenValidator = validator("header", (headers, c) => {
   return { "x-device-token": deviceToken };
 });
 
-const nameBodyValidator = validator("json", async (body: unknown, c) => {
-  const name =
-    typeof (body as { name?: unknown })?.name === "string"
-      ? (body as { name: string }).name.trim()
-      : "";
+function readName(body: unknown): string | null {
+  const rawName = (body as { name?: unknown } | null)?.name;
+  const name = typeof rawName === "string" ? rawName.trim() : "";
   const length = [...name].length;
-  if (length < 1 || length > MAX_NAME_LENGTH) {
-    return c.json({ error: `Give a name of 1 to ${MAX_NAME_LENGTH} characters.` as const }, 400);
-  }
+  return length < 1 || length > MAX_NAME_LENGTH ? null : name;
+}
+
+const NAME_ERROR = `Give a name of 1 to ${MAX_NAME_LENGTH} characters.` as const;
+
+const nameBodyValidator = validator("json", async (body: unknown, c) => {
+  const name = readName(body);
+  if (name === null) return c.json({ error: NAME_ERROR }, 400);
   return { name };
 });
 
 type JoinBody = { name: string; preferredColor?: ParticipantColor | null };
 
 const joinBodyValidator = validator("json", async (body: unknown, c) => {
-  const rawName = (body as { name?: unknown } | null)?.name;
-  const name = typeof rawName === "string" ? rawName.trim() : "";
-  const length = [...name].length;
-  if (length < 1 || length > MAX_NAME_LENGTH) {
-    return c.json({ error: `Give a name of 1 to ${MAX_NAME_LENGTH} characters.` as const }, 400);
-  }
+  const name = readName(body);
+  if (name === null) return c.json({ error: NAME_ERROR }, 400);
   const rawColor = (body as { preferredColor?: unknown } | null)?.preferredColor;
   if (rawColor === undefined || rawColor === null)
     return { name, preferredColor: null } as JoinBody;
