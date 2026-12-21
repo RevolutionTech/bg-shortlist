@@ -166,6 +166,42 @@ describe("filter speed on 20,000 games", () => {
     expect(Math.max(...searchTimes)).toBeLessThan(LIMIT_MILLISECONDS);
   });
 
+  it("lists the values with results of mechanics and families in under one second", async () => {
+    const filter = mainFilter;
+    for (const option of ["mechanic", "family"] as const) {
+      const times: number[] = [];
+      const body = { filter, option };
+
+      await timeIn([], () => organizer.post("/api/filter-options/available", body));
+      let valueCount = 0;
+      for (let run = 0; run < MEASURED_RUNS; run += 1) {
+        const response = await timeIn(times, () =>
+          organizer.post("/api/filter-options/available", body),
+        );
+        valueCount = (await organizer.readJson<{ values: unknown[] }>(response)).values.length;
+      }
+
+      console.log(
+        `Available ${option} values (${valueCount}): ${times.map((time) => `${Math.round(time)} ms`).join(", ")}`,
+      );
+      expect(valueCount).toBeGreaterThan(0);
+      expect(Math.max(...times)).toBeLessThan(LIMIT_MILLISECONDS);
+    }
+  });
+
+  it("counts and searches with a search text in under one second", async () => {
+    const times: number[] = [];
+    const body = { filter: mainFilter, search: "game 0", sort: "name", limit: 50, offset: 0 };
+
+    await timeIn([], () => organizer.post("/api/games/search", body));
+    for (let run = 0; run < MEASURED_RUNS; run += 1) {
+      await timeIn(times, () => organizer.post("/api/games/search", body));
+    }
+
+    console.log(`Search with text: ${times.map((time) => `${Math.round(time)} ms`).join(", ")}`);
+    expect(Math.max(...times)).toBeLessThan(LIMIT_MILLISECONDS);
+  });
+
   it("prints the query plan for review", async () => {
     const filter = mainFilter;
 
