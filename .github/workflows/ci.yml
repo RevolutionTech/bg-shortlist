@@ -1,9 +1,15 @@
 name: CI
 
+# Every push to every branch runs the checks, so a branch has results before it has a pull
+# request. There is no pull_request trigger: it would run the same commit twice, and this
+# repository has no pull requests from forks.
 on:
   push:
-    branches: [main]
-  pull_request:
+
+# A newer push to a branch makes the older run of that branch useless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -33,3 +39,47 @@ jobs:
       - run: pnpm db:setup:perf
       - run: pnpm test:perf
       - run: pnpm build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The local Supabase stack uses these public demo values.
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/postgres
+      E2E_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/bg_shortlist_e2e
+      SUPABASE_URL: http://127.0.0.1:54321
+      SUPABASE_JWT_SECRET: super-secret-jwt-token-with-at-least-32-characters-long
+      LOCAL_SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU
+      TEST_ORGANIZER_EMAIL: organizer@example.test
+      TEST_ORGANIZER_PASSWORD: test-organizer-password
+      ORGANIZER_USER_ID: a0a0a0a0-0000-4000-8000-000000000001
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          # Keep in sync with the CLI version in README.md.
+          version: 2.67.1
+      - name: Start local Supabase
+        run: supabase start -x imgproxy,vector,logflare,mailpit,postgres-meta,studio
+      - run: pnpm install --frozen-lockfile
+      - name: Install the browsers of the E2E tests
+        run: pnpm --filter @bg-shortlist/e2e exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm db:setup
+      - run: pnpm organizer:create-test
+      - run: pnpm test:e2e
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
