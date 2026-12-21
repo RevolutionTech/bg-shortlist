@@ -469,6 +469,11 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     requests,
     savedFilters,
     shortlists,
+    /** Changes a shortlist for the next requests, like the organizer or another person did. */
+    changeShare(shareToken: string, changes: Partial<OpenShareView>) {
+      const view = shares.get(shareToken);
+      if (view) Object.assign(view, changes);
+    },
     /** The next request with this method and path gets this answer instead. */
     failNext(method: string, path: RegExp, status: number, body: unknown) {
       failures.push({ method, path, status, body });

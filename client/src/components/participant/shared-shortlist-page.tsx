@@ -18,6 +18,7 @@ import {
   type ShareSort,
 } from "@/participant/share-search-params";
 import { sortGames } from "@/participant/sort-games";
+import { useSteadyOrder } from "@/participant/steady-order";
 import { dateRangeText } from "@/shortlists/shortlist-display";
 import { type GameWithVotes, ParticipantGameList } from "./participant-game-list";
 import { ParticipantIdentity } from "./participant-identity";
@@ -158,7 +159,7 @@ function OpenOrPastShortlist({
   const direction: ShareDirection = search.dir ?? defaultDirectionOf(sort);
   const isPast = view.status === "past";
 
-  const entries = useMemo(() => {
+  const liveEntries = useMemo(() => {
     const participantById = new Map(view.participants.map((person) => [person.id, person]));
     const votersByGame = new Map<number, GameWithVotes["voters"]>();
     for (const interest of view.interests) {
@@ -179,6 +180,14 @@ function OpenOrPastShortlist({
     const byId = new Map(withVotes.map((entry) => [entry.game.bgg_id, entry]));
     return sorted.flatMap((game) => byId.get(game.bgg_id) ?? []);
   }, [view.games, view.participants, view.interests, sort, direction]);
+  const steadyIds = useSteadyOrder(
+    liveEntries.map((entry) => entry.game.bgg_id),
+    `${sort}:${direction}`,
+  );
+  const entries = useMemo(() => {
+    const byId = new Map(liveEntries.map((entry) => [entry.game.bgg_id, entry]));
+    return steadyIds.flatMap((id) => byId.get(id) ?? []);
+  }, [liveEntries, steadyIds]);
 
   const markedIds = new Set(
     view.me

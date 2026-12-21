@@ -109,7 +109,10 @@ test("two people join, mark games, see each other's marks and a new name", async
   await second.context.close();
 });
 
-test("sorts the games by votes and by name", async ({ page, request }) => {
+test("keeps the order after a mark and sorts again when the sort changes", async ({
+  page,
+  request,
+}) => {
   const shortlist = await createOpenShortlist(request, "E2E sorting");
   await page.goto(`/s/${shortlist.shareToken}`);
   await joinWithName(page, "Ann");
@@ -118,11 +121,14 @@ test("sorts the games by votes and by name", async ({ page, request }) => {
 
   const names = () =>
     page.getByRole("list", { name: "Games" }).getByRole("heading").allTextContents();
-  await expect.poll(names).toEqual(["Catan", "Azul", "Year 2020"]);
+  await expect.poll(names).toEqual(["Azul", "Catan", "Year 2020"]);
 
   await page.getByLabel("Sort by").selectOption("name");
-  await expect.poll(names).toEqual(["Azul", "Catan", "Year 2020"]);
   await expect(page).toHaveURL(/sort=name/);
+  await expect.poll(names).toEqual(["Azul", "Catan", "Year 2020"]);
+
+  await page.getByLabel("Sort by").selectOption("votes");
+  await expect.poll(names).toEqual(["Catan", "Azul", "Year 2020"]);
 });
 
 test("shows 'Not open yet' for a draft", async ({ page, request }) => {

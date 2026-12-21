@@ -379,3 +379,109 @@ describe("sorting", () => {
     expect(screen.getByLabelText("Sort by")).toHaveValue("votes");
   });
 });
+
+describe("steady order", () => {
+  const withVotes = () =>
+    makeShareView({
+      games: [
+        makeShareGame(1, "Azul", {}),
+        makeShareGame(2, "Brass", {}),
+        makeShareGame(3, "Catan", {}),
+      ],
+      participants: [{ id: "p9", name: "Robin", color: "blue" }],
+      interests: [{ participant_id: "p9", bgg_id: 2 }],
+    });
+
+  it("updates the vote count of a marked game but does not move it", async () => {
+    startFakeServer({ shares: { abc: withVotes() } });
+    renderApp("/s/abc", visitor(), { localStorage: savedParticipant() });
+    await screen.findByText("You:");
+    expect(gameNames()).toEqual(["Brass", "Azul", "Catan"]);
+
+    await userEvent.click(toggleOf("Catan"));
+    await userEvent.click(toggleOf("Azul"));
+
+    await waitFor(() => expect(within(cardOf("Azul")).getByText("1 vote")).toBeInTheDocument());
+    expect(within(cardOf("Catan")).getByText("1 vote")).toBeInTheDocument();
+    expect(gameNames()).toEqual(["Brass", "Azul", "Catan"]);
+  });
+
+  it("sorts again with the new counts when the person changes the sort", async () => {
+    startFakeServer({ shares: { abc: withVotes() } });
+    renderApp("/s/abc", visitor(), { localStorage: savedParticipant() });
+    await screen.findByText("You:");
+    await userEvent.click(toggleOf("Catan"));
+    await waitFor(() => expect(within(cardOf("Catan")).getByText("1 vote")).toBeInTheDocument());
+    expect(gameNames()).toEqual(["Brass", "Azul", "Catan"]);
+
+    await userEvent.selectOptions(screen.getByLabelText("Sort by"), "Name");
+    await waitFor(() => expect(gameNames()).toEqual(["Azul", "Brass", "Catan"]));
+    await userEvent.selectOptions(screen.getByLabelText("Sort by"), "Votes");
+
+    await waitFor(() => expect(gameNames()).toEqual(["Brass", "Catan", "Azul"]));
+  });
+
+  it("sorts again with the new counts when the person changes the direction", async () => {
+    startFakeServer({ shares: { abc: withVotes() } });
+    renderApp("/s/abc", visitor(), { localStorage: savedParticipant() });
+    await screen.findByText("You:");
+    await userEvent.click(toggleOf("Catan"));
+    await waitFor(() => expect(within(cardOf("Catan")).getByText("1 vote")).toBeInTheDocument());
+    expect(gameNames()).toEqual(["Brass", "Azul", "Catan"]);
+
+    await userEvent.click(screen.getByRole("button", { name: /Descending/ }));
+
+    await waitFor(() => expect(gameNames()).toEqual(["Azul", "Brass", "Catan"]));
+  });
+
+  it("does not move a game when another person votes in a later refetch", async () => {
+    const fake = startFakeServer({ shares: { abc: withVotes() } });
+    renderApp("/s/abc", visitor(), { localStorage: savedParticipant() });
+    await screen.findByText("You:");
+    expect(gameNames()).toEqual(["Brass", "Azul", "Catan"]);
+
+    fake.changeShare("abc", {
+      participants: [
+        { id: "p9", name: "Robin", color: "blue" },
+        { id: "p8", name: "Kim", color: "red" },
+      ],
+      interests: [
+        { participant_id: "p9", bgg_id: 2 },
+        { participant_id: "p8", bgg_id: 3 },
+        { participant_id: "p9", bgg_id: 3 },
+      ],
+    });
+    window.dispatchEvent(new Event("visibilitychange"));
+
+    await waitFor(() => expect(within(cardOf("Catan")).getByText("2 votes")).toBeInTheDocument());
+    expect(gameNames()).toEqual(["Brass", "Azul", "Catan"]);
+  });
+
+  it("shows a game that is new in a later refetch at the end", async () => {
+    const fake = startFakeServer({ shares: { abc: withVotes() } });
+    renderApp("/s/abc", visitor(), { localStorage: savedParticipant() });
+    await screen.findByText("You:");
+
+    fake.changeShare("abc", {
+      games: [
+        makeShareGame(1, "Azul", {}),
+        makeShareGame(2, "Brass", {}),
+        makeShareGame(3, "Catan", {}),
+        makeShareGame(4, "Everdell", {}),
+      ],
+      interests: [
+        { participant_id: "p9", bgg_id: 2 },
+        { participant_id: "p9", bgg_id: 4 },
+        { participant_id: "p8", bgg_id: 4 },
+      ],
+      participants: [
+        { id: "p9", name: "Robin", color: "blue" },
+        { id: "p8", name: "Kim", color: "red" },
+      ],
+    });
+    window.dispatchEvent(new Event("visibilitychange"));
+
+    await screen.findByRole("heading", { name: "Everdell" });
+    expect(gameNames()).toEqual(["Brass", "Azul", "Catan", "Everdell"]);
+  });
+});
