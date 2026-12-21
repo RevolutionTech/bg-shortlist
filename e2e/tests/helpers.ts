@@ -158,6 +158,8 @@ export async function signIn(page: Page) {
 /** The number in the count line, such as 12 in "12 games". */
 export async function readGameCount(page: Page) {
   const status = page.getByRole("status", { name: "Number of games" });
+  // While the count of a new filter loads, the page shows the old count and marks it busy.
+  await expect(status).not.toHaveAttribute("aria-busy", "true");
   await expect(status).toHaveText(/^\d+ games?$/);
   return Number.parseInt((await status.textContent()) ?? "", 10);
 }

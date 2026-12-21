@@ -286,6 +286,7 @@ export function GamesPage({
         <p
           role="status"
           aria-label="Number of games"
+          aria-busy={count.isPlaceholderData}
           className={cn("mr-auto text-sm font-medium", count.isPlaceholderData && "opacity-60")}
         >
           {countText}

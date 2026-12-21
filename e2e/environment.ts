@@ -15,3 +15,8 @@ export const organizerPassword = process.env.TEST_ORGANIZER_PASSWORD ?? "test-or
 export const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 export const supabasePublishableKey =
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
+
+// The ID of the test organizer. The server accepts tokens only from this user. If the local
+// Supabase already has a test organizer with another ID, run `ORGANIZER_USER_ID=<that ID> pnpm test:e2e`.
+export const organizerUserId =
+  process.env.ORGANIZER_USER_ID ?? "a0a0a0a0-0000-4000-8000-000000000001";
