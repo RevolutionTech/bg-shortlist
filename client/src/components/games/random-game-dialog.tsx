@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { playersText, playingTimeText, yearText } from "@/games/game-display";
+import { MISSING, playersText, playingTimeText, yearText } from "@/games/game-display";
 import { type GameQuery, type GameSummary, useRandomGame } from "@/lib/queries";
 
 function GameImage({ game }: { game: GameSummary }) {
@@ -63,7 +63,9 @@ export function RandomGameDialog({ query, onClose }: { query: GameQuery; onClose
               <GameImage game={game} />
               <p className="text-lg font-semibold break-words">{game.name}</p>
               <p className="text-sm text-muted-foreground">
-                {yearText(game)} · {playersText(game)} · {playingTimeText(game)}
+                {[yearText(game), playersText(game), playingTimeText(game)]
+                  .filter((part) => part !== MISSING)
+                  .join(" · ")}
               </p>
             </>
           )}

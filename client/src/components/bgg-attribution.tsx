@@ -11,7 +11,7 @@ export function BggAttribution() {
         rel="noreferrer"
         className="inline-flex rounded-md"
       >
-        <img src="/powered-by-bgg.svg" alt="Powered by BGG" className="h-7 w-auto" />
+        <img src="/powered-by-bgg.svg" alt="Powered by BGG" className="h-8 w-auto" />
       </a>
     </footer>
   );

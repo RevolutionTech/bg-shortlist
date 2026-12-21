@@ -35,6 +35,18 @@ describe("the random game button", () => {
     );
   });
 
+  it("leaves out a missing year instead of showing a dash", async () => {
+    const undated = makeGame(1, "Undated", { yearPublished: null });
+    startFakeServer({ games: [undated], randomFor: () => undated });
+    renderApp("/", signedIn());
+    await screen.findByText("1 game");
+
+    await userEvent.click(screen.getByRole("button", { name: "Random game" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Random game" });
+    expect(await within(dialog).findByText("2–4 players · 30–60 min")).toBeInTheDocument();
+  });
+
   it("shows a block for a game with no image", async () => {
     startFakeServer({ games: [catan] });
     renderApp("/", signedIn());

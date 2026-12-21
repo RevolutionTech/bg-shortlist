@@ -75,10 +75,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {organizer.data?.email && <DropdownMenuLabel>{organizer.data.email}</DropdownMenuLabel>}
+          <DropdownMenuContent align="end" className="min-w-60">
+            {organizer.data?.email && (
+              <DropdownMenuLabel className="truncate" title={organizer.data.email}>
+                {organizer.data.email}
+              </DropdownMenuLabel>
+            )}
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="font-normal">
+            <DropdownMenuLabel className="font-normal whitespace-nowrap">
               {syncStatus.data?.lastSuccessfulSyncAt ? (
                 <>
                   Data synced <TimeText isoTime={syncStatus.data.lastSuccessfulSyncAt} />
@@ -87,7 +91,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 "Data not synced yet"
               )}
             </DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => setIsShowingSyncStatus(true)}>
+            <DropdownMenuItem
+              className="whitespace-nowrap"
+              onSelect={() => setIsShowingSyncStatus(true)}
+            >
               Sync status
               {hasProblem && <span className="ml-auto text-xs text-amber-600">Problem</span>}
             </DropdownMenuItem>
