@@ -1,5 +1,6 @@
 import type { Sort } from "@bg-shortlist/server/games/sorts";
 import { ImageOffIcon } from "lucide-react";
+import { useState } from "react";
 import {
   playersText,
   playingTimeText,
@@ -51,13 +52,15 @@ function ExpandedRow({ game, sort }: { game: GameSummary; sort: Sort }) {
 
 function GridCard({ game, sort }: { game: GameSummary; sort: Sort }) {
   const sortValue = sortValueText(game, sort);
+  const [hasImageFailed, setHasImageFailed] = useState(false);
   return (
     <li className="flex flex-col gap-1.5">
-      {game.imageUrl ? (
+      {game.imageUrl && !hasImageFailed ? (
         <img
           src={game.imageUrl}
           alt={game.name}
           loading="lazy"
+          onError={() => setHasImageFailed(true)}
           className="aspect-square w-full rounded-lg bg-muted object-cover"
         />
       ) : (
