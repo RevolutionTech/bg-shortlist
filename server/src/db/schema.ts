@@ -1,0 +1,191 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  date,
+  integer,
+  jsonb,
+  pgPolicy,
+  pgRole,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { PARTICIPANT_COLORS } from "./palette";
+
+// Only the tables of this app belong in this file. Drizzle must never generate changes for the
+// bgg and where_to_play schemas, because other repositories own them.
+export const bgShortlist = pgSchema("bg_shortlist");
+
+const authenticatedRole = pgRole("authenticated").existing();
+
+const allowAuthenticated = (tableName: string) =>
+  pgPolicy(`${tableName}_all_authenticated`, {
+    for: "all",
+    to: authenticatedRole,
+    using: sql`true`,
+    withCheck: sql`true`,
+  });
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+export const shortlistStatus = bgShortlist.enum("shortlist_status", ["draft", "open"]);
+export const gameSource = bgShortlist.enum("game_source", ["filter", "organizer"]);
+
+export const settings = bgShortlist
+  .table(
+    "settings",
+    {
+      id: boolean("id").primaryKey().default(true),
+      sufficientVotes: integer("sufficient_votes").notNull().default(5),
+      chipCriteria: jsonb("chip_criteria").notNull().default(sql`'[]'::jsonb`),
+      timeZone: text("time_zone").notNull().default("America/Los_Angeles"),
+    },
+    (table) => [
+      check("settings_single_row", sql`${table.id}`),
+      check("settings_sufficient_votes_positive", sql`${table.sufficientVotes} >= 1`),
+      allowAuthenticated("settings"),
+    ],
+  )
+  .enableRLS();
+
+export const savedFilters = bgShortlist
+  .table(
+    "saved_filters",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      name: text("name").notNull(),
+      definition: jsonb("definition").notNull(),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+      definitionUpdatedAt: timestamp("definition_updated_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+    },
+    () => [allowAuthenticated("saved_filters")],
+  )
+  .enableRLS();
+
+export const filterReferences = bgShortlist
+  .table(
+    "filter_references",
+    {
+      filterId: uuid("filter_id")
+        .notNull()
+        .references(() => savedFilters.id, { onDelete: "cascade" }),
+      referencedFilterId: uuid("referenced_filter_id")
+        .notNull()
+        .references(() => savedFilters.id, { onDelete: "restrict" }),
+    },
+    (table) => [
+      primaryKey({ columns: [table.filterId, table.referencedFilterId] }),
+      allowAuthenticated("filter_references"),
+    ],
+  )
+  .enableRLS();
+
+export const shortlists = bgShortlist
+  .table(
+    "shortlists",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      // 122 random bits. A person who has the token can see the shortlist.
+      shareToken: text("share_token")
+        .notNull()
+        .unique()
+        .default(sql`replace(gen_random_uuid()::text, '-', '')`),
+      name: text("name").notNull(),
+      startDate: date("start_date", { mode: "string" }).notNull(),
+      endDate: date("end_date", { mode: "string" }).notNull(),
+      location: text("location"),
+      note: text("note"),
+      status: shortlistStatus("status").notNull().default("draft"),
+      // The app protects filters that Draft and Open shortlists use. The foreign key does not,
+      // because Past shortlists must not block a filter delete.
+      sourceFilterId: uuid("source_filter_id").references(() => savedFilters.id, {
+        onDelete: "set null",
+      }),
+      filterDefinition: jsonb("filter_definition").notNull(),
+      filterAppliedAt: timestamp("filter_applied_at", { withTimezone: true })
+        .notNull()
+        .defaultNow(),
+      createdAt: createdAt(),
+      updatedAt: updatedAt(),
+    },
+    (table) => [
+      check(
+        "shortlists_end_date_not_before_start_date",
+        sql`${table.endDate} >= ${table.startDate}`,
+      ),
+      allowAuthenticated("shortlists"),
+    ],
+  )
+  .enableRLS();
+
+export const shortlistGames = bgShortlist
+  .table(
+    "shortlist_games",
+    {
+      shortlistId: uuid("shortlist_id")
+        .notNull()
+        .references(() => shortlists.id, { onDelete: "cascade" }),
+      // No foreign key: the bgg schema belongs to another repository.
+      bggId: integer("bgg_id").notNull(),
+      isActive: boolean("is_active").notNull().default(true),
+      addedBy: gameSource("added_by").notNull(),
+      changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    (table) => [
+      primaryKey({ columns: [table.shortlistId, table.bggId] }),
+      allowAuthenticated("shortlist_games"),
+    ],
+  )
+  .enableRLS();
+
+const colorList = sql.raw(PARTICIPANT_COLORS.map((color) => `'${color}'`).join(", "));
+
+export const participants = bgShortlist
+  .table(
+    "participants",
+    {
+      id: uuid("id").primaryKey().defaultRandom(),
+      shortlistId: uuid("shortlist_id")
+        .notNull()
+        .references(() => shortlists.id, { onDelete: "cascade" }),
+      name: text("name").notNull(),
+      color: text("color").notNull(),
+      deviceToken: text("device_token").notNull(),
+      createdAt: createdAt(),
+    },
+    (table) => [
+      unique("participants_shortlist_device_unique").on(table.shortlistId, table.deviceToken),
+      check(
+        "participants_name_trimmed_1_to_40",
+        sql`${table.name} = btrim(${table.name}) and char_length(${table.name}) between 1 and 40`,
+      ),
+      check("participants_color_in_palette", sql`${table.color} in (${colorList})`),
+      allowAuthenticated("participants"),
+    ],
+  )
+  .enableRLS();
+
+export const interests = bgShortlist
+  .table(
+    "interests",
+    {
+      participantId: uuid("participant_id")
+        .notNull()
+        .references(() => participants.id, { onDelete: "cascade" }),
+      bggId: integer("bgg_id").notNull(),
+      createdAt: createdAt(),
+    },
+    (table) => [
+      primaryKey({ columns: [table.participantId, table.bggId] }),
+      allowAuthenticated("interests"),
+    ],
+  )
+  .enableRLS();
