@@ -28,6 +28,7 @@ export function fakeAuth(options: {
 }
 
 export function renderApp(url: string, auth: Auth) {
+  window.localStorage.clear();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createAppRouter(queryClient, auth, createMemoryHistory({ initialEntries: [url] }));
   render(
@@ -38,16 +39,33 @@ export function renderApp(url: string, auth: Auth) {
   return router;
 }
 
+export type RecordedRequest = {
+  url: URL;
+  method: string;
+  headers: Headers;
+  /** The JSON body that was sent, or undefined when there was none. */
+  json: unknown;
+};
+
 /** Stubs fetch. Returns the requests, so tests can check what the page asked for. */
-export function stubApi(respond: (url: URL) => Response) {
-  const requests: { url: URL; headers: Headers }[] = [];
+export function stubApi(
+  respond: (url: URL, request: RecordedRequest) => Response | Promise<Response>,
+) {
+  const requests: RecordedRequest[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const request = input instanceof Request ? input : null;
       const url = new URL(request ? request.url : String(input), "http://localhost");
-      requests.push({ url, headers: new Headers(request?.headers ?? init?.headers) });
-      return respond(url);
+      const bodyText = request ? await request.clone().text() : init?.body;
+      const recorded: RecordedRequest = {
+        url,
+        method: (request?.method ?? init?.method ?? "GET").toUpperCase(),
+        headers: new Headers(request?.headers ?? init?.headers),
+        json: typeof bodyText === "string" && bodyText !== "" ? JSON.parse(bodyText) : undefined,
+      };
+      requests.push(recorded);
+      return respond(url, recorded);
     }),
   );
   return requests;

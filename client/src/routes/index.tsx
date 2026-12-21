@@ -1,17 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
+import { useCallback } from "react";
+import { GamesPage } from "@/components/games/games-page";
+import { type GamesSearchParams, validateGamesSearch } from "@/games/search-params";
 
 export const Route = createFileRoute("/")({
+  validateSearch: validateGamesSearch,
   beforeLoad: async ({ context }) => {
     if (!(await context.auth.getAccessToken())) throw redirect({ to: "/sign-in" });
   },
-  component: OrganizerHomePage,
+  component: GamesRoute,
 });
 
-function OrganizerHomePage() {
+function GamesRoute() {
   const { auth, api, queryClient } = Route.useRouteContext();
-  const navigate = useNavigate();
+  const params = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
 
   const organizer = useQuery({
     queryKey: ["me"],
@@ -25,6 +29,13 @@ function OrganizerHomePage() {
     },
   });
 
+  const changeParams = useCallback(
+    (changes: Partial<GamesSearchParams>) => {
+      void navigate({ search: (previous) => ({ ...previous, ...changes }), replace: true });
+    },
+    [navigate],
+  );
+
   async function handleSignOut() {
     await auth.signOut();
     queryClient.clear();
@@ -32,29 +43,12 @@ function OrganizerHomePage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
-      <h1 className="text-xl font-semibold">Board Game Shortlist</h1>
-      {organizer.isPending && <p className="text-muted-foreground">Loading…</p>}
-      {organizer.isError && (
-        <p role="alert" className="text-destructive">
-          Could not load your account.
-        </p>
-      )}
-      {organizer.data === null && (
-        <p role="alert" className="text-destructive">
-          Your session has ended. Sign out and sign in again.
-        </p>
-      )}
-      {organizer.data && (
-        <p>
-          Signed in as <span className="font-medium">{organizer.data.email}</span>
-        </p>
-      )}
-      <div>
-        <Button variant="outline" onClick={handleSignOut}>
-          Sign out
-        </Button>
-      </div>
-    </div>
+    <GamesPage
+      params={params}
+      onParamsChange={changeParams}
+      accountEmail={organizer.data?.email ?? null}
+      isSessionEnded={organizer.data === null}
+      onSignOut={handleSignOut}
+    />
   );
 }

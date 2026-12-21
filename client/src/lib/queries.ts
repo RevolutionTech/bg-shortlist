@@ -1,0 +1,172 @@
+import type { FilterDefinition } from "@bg-shortlist/server/filters/definition";
+import type { Sort } from "@bg-shortlist/server/games/sorts";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useRouteContext } from "@tanstack/react-router";
+import type { InferResponseType } from "hono/client";
+import { countLeaves } from "@/filters/tree";
+import type { ApiClient } from "./api";
+import { readSuccess } from "./api-error";
+
+export const GAMES_PAGE_SIZE = 50;
+
+export function useApi(): ApiClient {
+  return useRouteContext({ from: "__root__" }).api;
+}
+
+type Client = ApiClient["api"];
+export type FilterOptions = InferResponseType<Client["filter-options"]["$get"], 200>;
+export type AvailableOption = Parameters<
+  Client["filter-options"]["available"]["$post"]
+>[0]["json"]["option"];
+export type AvailableValues = InferResponseType<
+  Client["filter-options"]["available"]["$post"],
+  200
+>["values"];
+export type SavedFilterSummary = InferResponseType<
+  Client["filters"]["$get"],
+  200
+>["filters"][number];
+export type SavedFilter = InferResponseType<Client["filters"][":id"]["$get"], 200>;
+export type FilterUsages = InferResponseType<Client["filters"][":id"]["usages"]["$get"], 200>;
+export type GameSummary = InferResponseType<
+  Client["games"]["search"]["$post"],
+  200
+>["games"][number];
+
+/** A filter with no criteria and no saved filters has no effect, so the request leaves it out. */
+export function filterForRequest(filter: FilterDefinition | undefined) {
+  return filter && countLeaves(filter.root) > 0 ? filter : undefined;
+}
+
+export type GameQuery = {
+  filter: FilterDefinition | undefined;
+  search: string | undefined;
+};
+
+export function useFilterOptions() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["filter-options"],
+    staleTime: 5 * 60_000,
+    queryFn: async () => readSuccess<FilterOptions>(await api.api["filter-options"].$get()),
+  });
+}
+
+export function useSavedFilters() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["saved-filters"],
+    queryFn: async () =>
+      (await readSuccess<{ filters: SavedFilterSummary[] }>(await api.api.filters.$get())).filters,
+  });
+}
+
+export function useSavedFilter(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["saved-filter", id],
+    enabled: id !== undefined,
+    queryFn: async () =>
+      readSuccess<SavedFilter>(await api.api.filters[":id"].$get({ param: { id: id as string } })),
+  });
+}
+
+export function useFilterUsages(id: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["saved-filter-usages", id],
+    enabled: id !== undefined,
+    gcTime: 0,
+    queryFn: async () =>
+      readSuccess<FilterUsages>(
+        await api.api.filters[":id"].usages.$get({ param: { id: id as string } }),
+      ),
+  });
+}
+
+export function useChipSettings() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["chip-settings"],
+    queryFn: async () =>
+      (await readSuccess<{ criteria: string[] }>(await api.api.settings.chips.$get())).criteria,
+  });
+}
+
+export function useSaveChipSettings() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      criteria: Parameters<Client["settings"]["chips"]["$put"]>[0]["json"]["criteria"],
+    ) => readSuccess(await api.api.settings.chips.$put({ json: { criteria } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["chip-settings"] }),
+  });
+}
+
+export function useGameCount({ filter, search }: GameQuery) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["game-count", filterForRequest(filter) ?? null, search ?? null],
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      (
+        await readSuccess<{ count: number }>(
+          await api.api.games.count.$post({ json: { filter: filterForRequest(filter), search } }),
+        )
+      ).count,
+  });
+}
+
+export function useGameSearch(input: GameQuery & { sort: Sort; direction: "asc" | "desc" }) {
+  const api = useApi();
+  const { filter, search, sort, direction } = input;
+  return useInfiniteQuery({
+    queryKey: ["games", filterForRequest(filter) ?? null, search ?? null, sort, direction],
+    placeholderData: keepPreviousData,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) =>
+      readSuccess<{ total: number; games: GameSummary[] }>(
+        await api.api.games.search.$post({
+          json: {
+            filter: filterForRequest(filter),
+            search,
+            sort,
+            direction,
+            limit: GAMES_PAGE_SIZE,
+            offset: pageParam,
+          },
+        }),
+      ),
+    getNextPageParam: (lastPage, pages) => {
+      const loaded = pages.reduce((total, page) => total + page.games.length, 0);
+      return loaded < lastPage.total && lastPage.games.length > 0 ? loaded : undefined;
+    },
+  });
+}
+
+export function useAvailableValues(
+  input: GameQuery & { option: AvailableOption; enabled: boolean },
+) {
+  const api = useApi();
+  const { filter, search, option, enabled } = input;
+  return useQuery({
+    queryKey: ["available-values", option, filterForRequest(filter) ?? null, search ?? null],
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      (
+        await readSuccess<{ values: AvailableValues }>(
+          await api.api["filter-options"].available.$post({
+            json: { option, filter: filterForRequest(filter), search },
+          }),
+        )
+      ).values,
+  });
+}
