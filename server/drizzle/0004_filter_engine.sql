@@ -1,0 +1,3 @@
+ALTER TABLE "bg_shortlist"."settings" ADD COLUMN "bgg_username" text DEFAULT 'LucasConnors' NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "saved_filters_name_unique" ON "bg_shortlist"."saved_filters" USING btree (lower(btrim("name")));--> statement-breakpoint
+ALTER TABLE "bg_shortlist"."saved_filters" ADD CONSTRAINT "saved_filters_name_1_to_100" CHECK (char_length(btrim("bg_shortlist"."saved_filters"."name")) between 1 and 100);
