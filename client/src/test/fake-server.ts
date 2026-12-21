@@ -70,7 +70,7 @@ type Failure = { method: string; path: RegExp; status: number; body: unknown };
  * of counts and searches.
  */
 export function startFakeServer(settings: FakeServerOptions = {}) {
-  const savedFilters = [...(settings.savedFilters ?? [])];
+  const savedFilters = (settings.savedFilters ?? []).map((filter) => ({ ...filter }));
   let chips = settings.chips ?? ["collectionStatus", "recommendedPlayerCount", "playingTime"];
   const failures: Failure[] = [];
   let nextId = 1;
