@@ -20,6 +20,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/filters/`: pure filter logic with unit tests. `tree.ts` (tree changes by path), `summary.ts` (plain text of a filter), `chips.ts`, `criteria.ts` (labels). It imports the Zod schema from `server/src/filters/definition.ts`. Do not copy the schema.
   - `src/components/shortlists/`: the shortlists list, the shortlist page and its dialogs. `src/lib/shortlist-queries.ts` has their hooks. `src/components/app-shell.tsx` is the header with the navigation and the account menu.
   - `src/components/games/`: the games page (list, chips, sort, views). `src/components/filter/`: the filter editor, one sheet per criterion (`criterion-forms.tsx`), the value picker, and the saved filter dialogs.
+  - `src/routes/s/$shareToken.tsx`: the participant page (no sign-in, no organizer navigation). `src/components/participant/` has the page, the name form and the game cards. `src/lib/participant-queries.ts` has its hooks (they send `X-Device-Token`). `src/participant/local-participant.ts` keeps the device token, name and color in local storage. `share-search-params.ts` and `sort-games.ts` are the sort in the address and in the browser.
   - `src/test/fake-server.ts`: a fake of the server at the fetch boundary for component tests.
 - `server/`: Hono API server. All routes are under `/api`.
   - `src/app.ts`: `createApp({ db, verifyAccessToken })`. It must not use Node-only APIs. Each entry point creates the clients and passes them in, so tests can control them.
