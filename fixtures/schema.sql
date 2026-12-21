@@ -163,5 +163,14 @@ create table where_to_play.collection_games (
 );
 create index collection_games_bgg_id_idx on where_to_play.collection_games using btree (bgg_id);
 
--- In production, authenticated has no access to where_to_play yet. A where-to-play migration
--- will add it, for the Collection criterion. Copy its grants and policies here when it lands.
+grant usage on schema where_to_play to authenticated;
+
+alter table where_to_play.collections enable row level security;
+create policy collections_select_authenticated on where_to_play.collections
+  for select to authenticated using (true);
+grant select on where_to_play.collections to authenticated;
+
+alter table where_to_play.collection_games enable row level security;
+create policy collection_games_select_authenticated on where_to_play.collection_games
+  for select to authenticated using (true);
+grant select on where_to_play.collection_games to authenticated;
