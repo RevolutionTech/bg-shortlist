@@ -2,7 +2,7 @@
 
 Board Game Shortlist helps one organizer pick board games for an event. The organizer builds a shortlist from filters on a BoardGameGeek (BGG) collection. Participants open a share link, join with a name, and mark the games they want to play.
 
-Milestone 1 (this state) has the foundation: the database, the access rules, organizer sign-in, and the participant API. The shortlist features come in later milestones.
+The organizer can search the games, build filters, and save them. The shortlist features come in later milestones.
 
 ## Fixture schema
 
@@ -28,6 +28,8 @@ pnpm db:setup                # build the dev database
 pnpm organizer:create-test   # create a test organizer
 pnpm dev                     # client on http://localhost:5173, server on :3000
 ```
+
+`pnpm db:setup -- --generated` gives the app the size of the real data. Use it to check that the pages stay fast. The default `pnpm db:setup` loads only the small fixture data.
 
 Sign in with the test email and password in `server/.env.example`. The `.env.example` files hold the public demo keys of local Supabase. Run `supabase status` to see them again.
 
@@ -60,6 +62,7 @@ Setup scripts refuse to run on a host other than localhost.
 | `pnpm test:perf`                 | Speed test of filters (needs `db:setup:perf`)       |
 | `pnpm db:start` / `pnpm db:stop` | Start and stop local Supabase                       |
 | `pnpm db:setup`                  | Rebuild the dev and E2E databases                   |
+| `pnpm db:setup -- --generated`   | Same, and add 20,000 generated games to the dev one |
 | `pnpm db:generate`               | Generate a migration from `server/src/db/schema.ts` |
 
 See `AGENTS.md` for the repo layout and rules, and `docs/decisions/` for the reasons behind the design.

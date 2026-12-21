@@ -15,6 +15,11 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/components/ui/`: shadcn/ui components. Add new ones with `pnpm dlx shadcn@latest add <name>` from `client/`.
   - `src/lib/auth.ts`: organizer sign-in with supabase-js. The browser uses supabase-js for nothing else.
   - `src/lib/api.ts`: typed API client (Hono RPC). It imports `AppType` from the server and sends the organizer's token.
+  - `src/lib/queries.ts`: TanStack Query hooks for every API call of the games page.
+  - `src/routes/index.tsx`: the games page. The search text, sort, filter and loaded saved filter are search params in the address. `src/games/search-params.ts` validates them.
+  - `src/filters/`: pure filter logic with unit tests. `tree.ts` (tree changes by path), `summary.ts` (plain text of a filter), `chips.ts`, `criteria.ts` (labels). It imports the Zod schema from `server/src/filters/definition.ts`. Do not copy the schema.
+  - `src/components/games/`: the games page (list, chips, sort, views). `src/components/filter/`: the filter editor, one sheet per criterion (`criterion-forms.tsx`), the value picker, and the saved filter dialogs.
+  - `src/test/fake-server.ts`: a fake of the server at the fetch boundary for component tests.
 - `server/`: Hono API server. All routes are under `/api`.
   - `src/app.ts`: `createApp({ db, verifyAccessToken })`. It must not use Node-only APIs. Each entry point creates the clients and passes them in, so tests can control them.
   - `src/server.ts`: Node entry point. `src/vercel.ts`: Vercel entry point. `pnpm build` bundles it to `dist/vercel.js`, and the root `api/index.js` loads that bundle.
@@ -25,6 +30,9 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/filters/`: the filter engine. `definition.ts` is the Zod schema of a filter (no Node APIs, so the client can import it). `compile.ts` turns a filter into SQL. `resolve-references.ts` replaces saved filter references. `saved-filters.ts` and `routes.ts` are the `/api/filters` API.
   - `src/games/`: `/api/games/count` and `/api/games/search`.
   - `src/perf/`: data generator and speed test for `pnpm test:perf`.
+  - `src/games/`: `/api/games/count` and `/api/games/search` (with the `search` text). `sorts.ts` is shared with the client.
+  - `src/filter-options/`: `/api/filter-options` (values to pick from) and `/api/filter-options/available` (values that give results).
+  - `src/settings/`: `/api/settings/chips`.
   - `src/shortlists/`: participant routes. They only call the functions in `bg_shortlist_api`.
   - `drizzle/`: SQL migrations. Do not edit `drizzle/meta/`. Triggers, grants and functions are custom migrations (`pnpm db:generate --custom --name <name>`).
   - `src/test/`: integration tests and their helpers. They run on the `bg_shortlist_test` database. `organizer-client.ts` builds filters and calls the API as the organizer.
@@ -52,6 +60,7 @@ Run from the repo root:
 pnpm install              # install dependencies
 pnpm db:start             # start local Supabase (Docker)
 pnpm db:setup             # (re)build the dev and E2E databases
+pnpm db:setup -- --generated  # same, and add 20,000 generated games to the dev database
 pnpm organizer:create-test  # create the test organizer in local Supabase
 pnpm dev                  # client on :5173 and server on :3000
 pnpm build                # production build
