@@ -8,6 +8,9 @@ import { interests, participants, shortlistGames, shortlists } from "../db/schem
 import type { ParticipantSummary, ShortlistView } from "../shortlists/participant-api";
 import { testDatabaseUrl } from "./database";
 
+export const ORGANIZER_USER_ID = "11111111-1111-4111-8111-111111111111";
+export const OTHER_USER_ID = "22222222-2222-4222-8222-222222222222";
+
 export const FAR_FUTURE_DATE = "2999-12-31";
 export const LONG_PAST_DATE = "2000-01-02";
 
@@ -39,16 +42,16 @@ export async function createTestContext(options: { databaseUrl?: string } = {}) 
     getKey: createLocalJWKSet({ keys: [publicJwk] }),
     algorithms: ["ES256"],
   });
-  const app = createApp({ db, verifyAccessToken });
+  const app = createApp({ db, verifyAccessToken, organizerUserId: ORGANIZER_USER_ID });
 
   async function signToken(
     claims: { role?: string; email?: string },
-    options: { signWithUnknownKey?: boolean } = {},
+    options: { signWithUnknownKey?: boolean; subject?: string } = {},
   ) {
     const key = options.signWithUnknownKey ? strangerKeys.privateKey : organizerKeys.privateKey;
     return new SignJWT({ role: "authenticated", ...claims })
       .setProtectedHeader({ alg: "ES256", kid: "test-key" })
-      .setSubject("11111111-1111-4111-8111-111111111111")
+      .setSubject(options.subject ?? ORGANIZER_USER_ID)
       .setAudience("authenticated")
       .setExpirationTime("1h")
       .sign(key);

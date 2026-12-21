@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AccessTokenVerifier } from "./auth/access-token";
+import { onlyOrganizerUser } from "./auth/only-organizer-user";
 import { createOrganizerOnly } from "./auth/organizer-only";
 import type { Database } from "./db/client";
 import { createFilterOptionsRoutes } from "./filter-options/routes";
@@ -13,10 +14,17 @@ import { createParticipantRoutes } from "./shortlists/participant-routes";
 export type AppDependencies = {
   db: Database;
   verifyAccessToken: AccessTokenVerifier;
+  /** The `sub` of the one user who is the organizer. Other users of the Supabase project are not. */
+  organizerUserId: string;
 };
 
 // Keep this module free of Node-only APIs so the same app can run on serverless runtimes.
-export function createApp({ db, verifyAccessToken }: AppDependencies) {
+export function createApp({
+  db,
+  verifyAccessToken: verifyAnyUser,
+  organizerUserId,
+}: AppDependencies) {
+  const verifyAccessToken = onlyOrganizerUser(verifyAnyUser, organizerUserId);
   const organizerOnly = createOrganizerOnly(verifyAccessToken);
 
   return new Hono()

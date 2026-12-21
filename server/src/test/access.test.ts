@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asAnon, asOrganizer } from "../db/roles";
 import { PERMISSION_DENIED, postgresErrorCodeOf } from "./postgres-error";
-import { createTestContext, type TestContext } from "./test-context";
+import { createTestContext, OTHER_USER_ID, type TestContext } from "./test-context";
 
 const ORGANIZER_CLAIMS = { sub: "11111111-1111-4111-8111-111111111111", role: "authenticated" };
 
@@ -208,6 +208,38 @@ describe("GET /api/me", () => {
       id: "11111111-1111-4111-8111-111111111111",
       email: "organizer@example.test",
     });
+  });
+});
+
+describe("a valid token of another user of the Supabase project", () => {
+  const organizerRoutes: { method: string; path: string; body?: unknown }[] = [
+    { method: "GET", path: "/api/me" },
+    { method: "GET", path: "/api/shortlists" },
+    { method: "GET", path: "/api/filters" },
+    { method: "GET", path: "/api/settings/chips" },
+    { method: "GET", path: "/api/filter-options" },
+    { method: "POST", path: "/api/games/count", body: {} },
+  ];
+
+  for (const route of organizerRoutes) {
+    it(`gets 401 from ${route.method} ${route.path}`, async () => {
+      const token = await context.signToken({}, { subject: OTHER_USER_ID });
+      const response = await context.app.request(route.path, {
+        method: route.method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(route.body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        body: route.body === undefined ? undefined : JSON.stringify(route.body),
+      });
+      expect(response.status).toBe(401);
+    });
+  }
+
+  it("does not change what participants can do", async () => {
+    const shortlist = await context.seedShortlist();
+    const response = await context.request(`/api/share/${shortlist.shareToken}`);
+    expect(response.status).toBe(200);
   });
 });
 
