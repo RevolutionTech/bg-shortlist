@@ -37,26 +37,26 @@ Local Supabase uses ports 54321 (API) and 54322 (database). Change them in `supa
 
 Local Supabase runs one Postgres server with three databases:
 
-| Database | Used by |
-| --- | --- |
-| `postgres` | `pnpm dev`. Supabase Auth keeps its tables here. |
+| Database            | Used by                                               |
+| ------------------- | ----------------------------------------------------- |
+| `postgres`          | `pnpm dev`. Supabase Auth keeps its tables here.      |
 | `bg_shortlist_test` | `pnpm test`. Vitest drops and creates it on each run. |
-| `bg_shortlist_e2e` | `pnpm test:e2e`. |
+| `bg_shortlist_e2e`  | `pnpm test:e2e`.                                      |
 
 Setup scripts refuse to run on a host other than localhost.
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Client and server with hot reload |
-| `pnpm build` | Production build |
-| `pnpm lint` / `pnpm lint:fix` | Biome check |
-| `pnpm typecheck` | TypeScript check |
-| `pnpm test` | Unit and integration tests (needs local Supabase) |
-| `pnpm test:e2e` | Browser tests |
-| `pnpm db:start` / `pnpm db:stop` | Start and stop local Supabase |
-| `pnpm db:setup` | Rebuild the dev and E2E databases |
-| `pnpm db:generate` | Generate a migration from `server/src/db/schema.ts` |
+| Command                          | What it does                                        |
+| -------------------------------- | --------------------------------------------------- |
+| `pnpm dev`                       | Client and server with hot reload                   |
+| `pnpm build`                     | Production build                                    |
+| `pnpm lint` / `pnpm lint:fix`    | Biome check                                         |
+| `pnpm typecheck`                 | TypeScript check                                    |
+| `pnpm test`                      | Unit and integration tests (needs local Supabase)   |
+| `pnpm test:e2e`                  | Browser tests                                       |
+| `pnpm db:start` / `pnpm db:stop` | Start and stop local Supabase                       |
+| `pnpm db:setup`                  | Rebuild the dev and E2E databases                   |
+| `pnpm db:generate`               | Generate a migration from `server/src/db/schema.ts` |
 
 See `AGENTS.md` for the repo layout and rules, and `docs/decisions/` for the reasons behind the design.
