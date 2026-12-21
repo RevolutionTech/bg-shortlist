@@ -1,0 +1,59 @@
+# AGENTS.md
+
+## Project Overview
+
+Board Game Shortlist (bg-shortlist) helps one organizer pick board games for an event. The organizer builds a shortlist of games from filters. Participants open a share link, join with a name, and mark the games they want to play.
+
+The app has a React SPA (`client/`) and an API server (`server/`). The data is in PostgreSQL on Supabase. Locally, the Supabase CLI runs Postgres and Supabase Auth in Docker.
+
+This repo shares one Supabase project with where-to-play. where-to-play owns the `bgg` and `where_to_play` schemas. This repo owns only `bg_shortlist` and `bg_shortlist_api`. See `docs/decisions/0003-access-model.md`.
+
+## Repo Structure
+
+- `client/`: React SPA (Vite).
+  - `src/routes/`: file-based routes (TanStack Router). `src/routeTree.gen.ts` is generated. Do not edit it.
+  - `src/components/ui/`: shadcn/ui components. Add new ones with `pnpm dlx shadcn@latest add <name>` from `client/`.
+  - `src/lib/auth.ts`: organizer sign-in with supabase-js. The browser uses supabase-js for nothing else.
+  - `src/lib/api.ts`: typed API client (Hono RPC). It imports `AppType` from the server and sends the organizer's token.
+- `server/`: Hono API server. All routes are under `/api`.
+  - `src/app.ts`: `createApp({ db, verifyAccessToken })`. It must not use Node-only APIs. Each entry point creates the clients and passes them in, so tests can control them.
+  - `src/server.ts`: Node entry point. `src/vercel.ts`: Vercel entry point. `pnpm build` bundles it to `dist/vercel.js`, and the root `api/index.js` loads that bundle.
+  - `src/auth/`: organizer token check (`jose`). `organizer-only.ts` is the middleware.
+  - `src/db/schema.ts`: Drizzle schema for `bg_shortlist` only. Never declare `bgg` or `where_to_play` tables here.
+  - `src/db/roles.ts`: `asOrganizer` and `asAnon`. Every database call for a request goes through one of them.
+  - `src/db/local-setup.ts`: builds a local database from `fixtures/` and the migrations.
+  - `src/shortlists/`: participant routes. They only call the functions in `bg_shortlist_api`.
+  - `drizzle/`: SQL migrations. Do not edit `drizzle/meta/`. Triggers, grants and functions are custom migrations (`pnpm db:generate --custom --name <name>`).
+  - `src/test/`: integration tests and their helpers. They run on the `bg_shortlist_test` database.
+- `e2e/`: Playwright tests. See `e2e/README.md`.
+- `fixtures/`: test setup. `schema.sql` copies the tables of where-to-play that this app uses. `data.sql` is small, hand-written data. Neither file is a migration. Neither runs against production.
+- `supabase/config.toml`: local Supabase stack. Do not add `supabase/migrations` or `seed.sql`. Drizzle owns migrations.
+- `docs/decisions/`: decision records.
+
+## Rules
+
+- Never connect to the production database from a script, a test, or a command.
+- Never change the `bgg` or `where_to_play` schema from this repo. Ask the person to coordinate it with the where-to-play repo.
+- When where-to-play changes a table that this app uses, update `fixtures/schema.sql`.
+- A new `bg_shortlist` table needs: row level security, one policy for `authenticated`, and a `grant` to `authenticated`. `anon` gets nothing.
+- A new function in `bg_shortlist_api` must be `security definer`, set `search_path = ''`, revoke `execute` from `public`, and grant it to `anon` and `authenticated`. A test checks this.
+- The browser never talks to the database. Participants call the server, and the server calls the functions as `anon`.
+
+## Key Commands
+
+Run from the repo root:
+
+```bash
+pnpm install              # install dependencies
+pnpm db:start             # start local Supabase (Docker)
+pnpm db:setup             # (re)build the dev and E2E databases
+pnpm organizer:create-test  # create the test organizer in local Supabase
+pnpm dev                  # client on :5173 and server on :3000
+pnpm build                # production build
+pnpm typecheck            # TypeScript check of all packages
+pnpm test                 # Vitest in all packages (server tests need local Supabase)
+pnpm test:e2e             # Playwright tests (see e2e/README.md)
+pnpm lint                 # Biome check (use lint:fix to auto-fix)
+pnpm db:generate          # generate a migration from changes to src/db/schema.ts
+pnpm db:stop              # stop local Supabase
+```

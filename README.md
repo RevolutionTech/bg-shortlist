@@ -1,0 +1,62 @@
+# Board Game Shortlist
+
+Board Game Shortlist helps one organizer pick board games for an event. The organizer builds a shortlist from filters on a BoardGameGeek (BGG) collection. Participants open a share link, join with a name, and mark the games they want to play.
+
+Milestone 1 (this state) has the foundation: the database, the access rules, organizer sign-in, and the participant API. The shortlist features come in later milestones.
+
+## Fixture schema
+
+`fixtures/schema.sql` copies the tables of the where-to-play repository that this app uses. It is test setup, not a migration. It never runs against production.
+
+**When where-to-play changes a table that this app uses, update `fixtures/schema.sql`.**
+
+## Requirements
+
+- Node.js 26 (see `.nvmrc`)
+- pnpm 12
+- Docker
+- Supabase CLI 2.67 (`brew install supabase/tap/supabase`)
+
+## Getting started
+
+```bash
+pnpm install
+cp server/.env.example server/.env
+cp client/.env.example client/.env
+pnpm db:start                # start local Supabase
+pnpm db:setup                # build the dev database
+pnpm organizer:create-test   # create a test organizer
+pnpm dev                     # client on http://localhost:5173, server on :3000
+```
+
+Sign in with the test email and password in `server/.env.example`. The `.env.example` files hold the public demo keys of local Supabase. Run `supabase status` to see them again.
+
+Local Supabase uses ports 54321 (API) and 54322 (database). Change them in `supabase/config.toml` if they clash with another program.
+
+## Databases
+
+Local Supabase runs one Postgres server with three databases:
+
+| Database | Used by |
+| --- | --- |
+| `postgres` | `pnpm dev`. Supabase Auth keeps its tables here. |
+| `bg_shortlist_test` | `pnpm test`. Vitest drops and creates it on each run. |
+| `bg_shortlist_e2e` | `pnpm test:e2e`. |
+
+Setup scripts refuse to run on a host other than localhost.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Client and server with hot reload |
+| `pnpm build` | Production build |
+| `pnpm lint` / `pnpm lint:fix` | Biome check |
+| `pnpm typecheck` | TypeScript check |
+| `pnpm test` | Unit and integration tests (needs local Supabase) |
+| `pnpm test:e2e` | Browser tests |
+| `pnpm db:start` / `pnpm db:stop` | Start and stop local Supabase |
+| `pnpm db:setup` | Rebuild the dev and E2E databases |
+| `pnpm db:generate` | Generate a migration from `server/src/db/schema.ts` |
+
+See `AGENTS.md` for the repo layout and rules, and `docs/decisions/` for the reasons behind the design.

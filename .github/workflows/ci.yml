@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # The local Supabase stack uses these public demo values.
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/bg_shortlist_test
+      SUPABASE_URL: http://127.0.0.1:54321
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          # Keep in sync with the CLI version in README.md.
+          version: 2.67.1
+      - name: Start local Supabase
+        run: supabase start -x imgproxy,vector,logflare,mailpit,postgres-meta,studio
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
