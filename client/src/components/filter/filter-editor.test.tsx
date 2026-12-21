@@ -232,3 +232,90 @@ describe("the filter editor", () => {
     );
   });
 });
+
+function stubPhone() {
+  vi.stubGlobal(
+    "matchMedia",
+    (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+}
+
+describe("the filter editor on a phone", () => {
+  it("opens the sheet of a criterion when its label is tapped", async () => {
+    stubPhone();
+    const { editor } = await openEditor(filterOf(owned));
+
+    await userEvent.click(within(editor).getByRole("button", { name: "Edit Owned" }));
+
+    expect(await screen.findByRole("dialog", { name: "Edit: Collection status" })).toBeVisible();
+  });
+
+  it("edits a criterion from the menu of its row", async () => {
+    stubPhone();
+    const { editor } = await openEditor(filterOf(owned));
+
+    await userEvent.click(within(editor).getByRole("button", { name: "More actions for Owned" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+
+    expect(await screen.findByRole("dialog", { name: "Edit: Collection status" })).toBeVisible();
+  });
+
+  it("moves a criterion from the menu of its row", async () => {
+    stubPhone();
+    const { editor } = await openEditor(nestedTree);
+
+    await userEvent.click(
+      within(editor).getByRole("button", { name: "More actions for Best at 4" }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Move to…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Move to…" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Main group" }));
+
+    expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
+      'Owned AND Recommended at 4 AND NOT "Party games" AND Best at 4',
+    );
+  });
+
+  it("removes a criterion from the menu of its row", async () => {
+    stubPhone();
+    const { editor } = await openEditor(nestedTree);
+
+    await userEvent.click(within(editor).getByRole("button", { name: "More actions for Owned" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+
+    expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
+      '(Best at 4 OR Recommended at 4) AND NOT "Party games"',
+    );
+  });
+
+  it("moves and removes a group from the menu of its header", async () => {
+    stubPhone();
+    const { editor } = await openEditor(nestedTree);
+
+    await userEvent.click(within(editor).getByRole("button", { name: "More actions for Group 1" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove group" }));
+
+    expect(within(editor).queryByRole("region", { name: "Group 1" })).not.toBeInTheDocument();
+  });
+
+  it("adds, changes AND/OR and puts NOT with the buttons of the header", async () => {
+    stubPhone();
+    const { editor } = await openEditor(nestedTree);
+
+    await userEvent.click(within(editor).getByRole("button", { name: "AND in Group 1" }));
+    await userEvent.click(within(editor).getByRole("button", { name: "NOT for Group 1" }));
+    await userEvent.click(within(editor).getByRole("button", { name: "NOT for Owned" }));
+    await userEvent.click(within(editor).getByRole("button", { name: "Add to Group 1" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Add criterion" })).toBeVisible();
+    expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
+      'NOT Owned AND NOT (Best at 4 AND Recommended at 4) AND NOT "Party games"',
+    );
+  });
+});

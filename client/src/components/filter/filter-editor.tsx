@@ -17,7 +17,14 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { GripVerticalIcon, MoveIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import {
+  EllipsisIcon,
+  GripVerticalIcon,
+  MoveIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,6 +56,7 @@ import {
   toggleNot,
 } from "@/filters/tree";
 import type { SavedFilter, SavedFilterSummary } from "@/lib/queries";
+import { useIsWide } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { CriterionPickerDialog, MoveDialog, SavedFilterPickerDialog } from "./pick-dialogs";
 import { SavedFilterMenu } from "./saved-filter-menu";
@@ -119,39 +127,105 @@ function DragHandle({ id, label }: { id: string; label: string }) {
   );
 }
 
+function MoreActionsMenu({
+  label,
+  removeLabel,
+  onEdit,
+  onMove,
+  onRemove,
+}: {
+  label: string;
+  removeLabel: string;
+  onEdit?: () => void;
+  onMove: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon-sm" aria-label={`More actions for ${label}`}>
+          <EllipsisIcon />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {onEdit && (
+          <DropdownMenuItem onSelect={onEdit}>
+            <PencilIcon /> Edit
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={onMove}>
+          <MoveIcon /> Move to…
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+          <Trash2Icon /> {removeLabel}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function NodeRow({ node, path, actions }: { node: FilterNode; path: NodePath; actions: Actions }) {
+  const isWide = useIsWide();
   const text = describeLeaf(node, actions.names);
   const withoutNot = node.not ? text.replace(/^NOT /, "") : text;
+  const edit = node.kind === "criterion" ? () => actions.editCriterion(path) : undefined;
+  const move = () => actions.requestMove(path);
+  const remove = () => actions.change(removeNode(actions.root, path));
+  const notBadge = node.not && <span className="mr-1 font-semibold text-destructive">NOT</span>;
   return (
-    <li className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-card p-1.5">
+    <li
+      className={cn(
+        "flex items-center rounded-lg border bg-card",
+        isWide ? "flex-wrap gap-1.5 p-1.5" : "gap-1 p-1",
+      )}
+    >
       <DragHandle id={`node:${pathKey(path)}`} label={`Drag ${withoutNot}`} />
-      <span className="min-w-0 flex-1 basis-32 text-sm break-words">
-        {node.not && <span className="mr-1 font-semibold text-destructive">NOT</span>}
-        {withoutNot}
-      </span>
-      <div className="flex items-center gap-1">
-        <IconButton
-          label={`NOT for ${withoutNot}`}
-          pressed={node.not}
-          onClick={() => actions.change(toggleNot(actions.root, path))}
+      {!isWide && edit ? (
+        <button
+          type="button"
+          aria-label={`Edit ${withoutNot}`}
+          className="min-w-0 flex-1 rounded-md px-1 py-1 text-left text-sm break-words hover:bg-muted"
+          onClick={edit}
         >
-          <span className="text-[0.65rem] font-bold">NOT</span>
-        </IconButton>
-        {node.kind === "criterion" && (
-          <IconButton label={`Edit ${withoutNot}`} onClick={() => actions.editCriterion(path)}>
-            <PencilIcon />
+          {notBadge}
+          {withoutNot}
+        </button>
+      ) : (
+        <span className="min-w-0 flex-1 basis-32 px-1 text-sm break-words">
+          {notBadge}
+          {withoutNot}
+        </span>
+      )}
+      <IconButton
+        label={`NOT for ${withoutNot}`}
+        pressed={node.not}
+        onClick={() => actions.change(toggleNot(actions.root, path))}
+      >
+        <span className="text-[0.65rem] font-bold">NOT</span>
+      </IconButton>
+      {isWide ? (
+        <>
+          {edit && (
+            <IconButton label={`Edit ${withoutNot}`} onClick={edit}>
+              <PencilIcon />
+            </IconButton>
+          )}
+          <IconButton label={`Move ${withoutNot}`} onClick={move}>
+            <MoveIcon />
           </IconButton>
-        )}
-        <IconButton label={`Move ${withoutNot}`} onClick={() => actions.requestMove(path)}>
-          <MoveIcon />
-        </IconButton>
-        <IconButton
-          label={`Remove ${withoutNot}`}
-          onClick={() => actions.change(removeNode(actions.root, path))}
-        >
-          <Trash2Icon />
-        </IconButton>
-      </div>
+          <IconButton label={`Remove ${withoutNot}`} onClick={remove}>
+            <Trash2Icon />
+          </IconButton>
+        </>
+      ) : (
+        <MoreActionsMenu
+          label={withoutNot}
+          removeLabel="Remove"
+          onEdit={edit}
+          onMove={move}
+          onRemove={remove}
+        />
+      )}
     </li>
   );
 }
@@ -168,6 +242,7 @@ function GroupBlock({
   actions: Actions;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `group:${pathKey(path)}` });
+  const isWide = useIsWide();
   const isMain = path.length === 0;
   const groupLabels = new Map(
     listGroups(actions.root).map((entry) => [pathKey(entry.path), entry.label]),
@@ -178,16 +253,17 @@ function GroupBlock({
       ref={setNodeRef}
       aria-label={label}
       className={cn(
-        "flex flex-col gap-2 rounded-xl border p-2",
+        "flex flex-col rounded-xl border",
+        isWide ? "gap-2 p-2" : "gap-1 p-1",
         !isMain && "bg-muted/40",
         isOver && "ring-2 ring-ring",
       )}
     >
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className={cn("flex items-center", isWide ? "flex-wrap gap-1.5" : "gap-1")}>
         {!isMain && <DragHandle id={`node:${pathKey(path)}`} label={`Drag ${label}`} />}
-        <h3 className="mr-auto text-sm font-semibold">{label}</h3>
+        <h3 className="mr-auto min-w-0 truncate px-1 text-sm font-semibold">{label}</h3>
         <fieldset
-          className="flex items-center gap-1"
+          className="flex shrink-0 items-center gap-1"
           aria-label={`How the items of ${label} combine`}
         >
           <IconButton
@@ -214,9 +290,15 @@ function GroupBlock({
         </fieldset>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" aria-label={`Add to ${label}`}>
-              <PlusIcon /> Add
-            </Button>
+            {isWide ? (
+              <Button variant="outline" size="sm" aria-label={`Add to ${label}`}>
+                <PlusIcon /> Add
+              </Button>
+            ) : (
+              <Button variant="outline" size="icon-sm" aria-label={`Add to ${label}`}>
+                <PlusIcon />
+              </Button>
+            )}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
@@ -239,19 +321,27 @@ function GroupBlock({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {!isMain && (
-          <>
-            <IconButton label={`Move ${label}`} onClick={() => actions.requestMove(path)}>
-              <MoveIcon />
-            </IconButton>
-            <IconButton
-              label={`Remove ${label}`}
-              onClick={() => actions.change(removeNode(actions.root, path))}
-            >
-              <Trash2Icon />
-            </IconButton>
-          </>
-        )}
+        {!isMain &&
+          (isWide ? (
+            <>
+              <IconButton label={`Move ${label}`} onClick={() => actions.requestMove(path)}>
+                <MoveIcon />
+              </IconButton>
+              <IconButton
+                label={`Remove ${label}`}
+                onClick={() => actions.change(removeNode(actions.root, path))}
+              >
+                <Trash2Icon />
+              </IconButton>
+            </>
+          ) : (
+            <MoreActionsMenu
+              label={label}
+              removeLabel="Remove group"
+              onMove={() => actions.requestMove(path)}
+              onRemove={() => actions.change(removeNode(actions.root, path))}
+            />
+          ))}
       </div>
 
       {group.children.length === 0 ? (
@@ -259,7 +349,7 @@ function GroupBlock({
           Empty. Add a criterion, a group or a saved filter.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className={cn("flex flex-col", isWide ? "gap-2" : "gap-1")}>
           {group.children.map((child, index) => {
             const childPath = [...path, index];
             return child.kind === "group" ? (
@@ -384,7 +474,7 @@ export function FilterEditor({
           </p>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4">
+        <div className="flex-1 overflow-y-auto px-2 pb-4 md:px-4">
           {errorMessage && (
             <p
               role="alert"
