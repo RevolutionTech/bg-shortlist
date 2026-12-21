@@ -42,9 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3 pb-10">
       <header className="sticky top-0 z-10 -mx-3 flex items-center gap-1 border-b bg-background px-3 py-2">
-        <h1 className="mr-auto min-w-0 truncate text-base font-semibold md:text-lg">
-          Board Game Shortlist
-        </h1>
+        <h1 className="mr-auto min-w-0 text-base font-semibold md:text-lg">BG Shortlist</h1>
         <nav aria-label="Main" className="flex shrink-0 gap-0.5">
           <Link to="/" className={NAV_LINK} activeOptions={{ exact: true }}>
             Games

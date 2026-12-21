@@ -135,7 +135,7 @@ export async function signIn(page: Page) {
   await page.getByLabel("Email").fill(organizerEmail);
   await page.getByLabel("Password").fill(organizerPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Board Game Shortlist" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "BG Shortlist" })).toBeVisible();
 }
 
 /** The number in the count line, such as 12 in "12 games". */
