@@ -59,6 +59,23 @@ export async function createShortlistViaApi(
   return (await response.json()) as { id: string; shareToken: string };
 }
 
+export async function addGameViaApi({ request, headers }: ApiClient, id: string, bggId: number) {
+  const response = await request.post(`${api}/shortlists/${id}/games`, {
+    headers,
+    data: { bggId },
+  });
+  expect(response.status()).toBe(201);
+}
+
+/** Moves the dates of an Open shortlist into the past, so it is Past. */
+export async function makePastViaApi({ request, headers }: ApiClient, id: string) {
+  const response = await request.patch(`${api}/shortlists/${id}`, {
+    headers,
+    data: { startDate: "2000-01-01", endDate: "2000-01-02" },
+  });
+  expect(response.status()).toBe(204);
+}
+
 export async function openShortlistViaApi({ request, headers }: ApiClient, id: string) {
   expect((await request.post(`${api}/shortlists/${id}/open`, { headers })).status()).toBe(204);
 }
