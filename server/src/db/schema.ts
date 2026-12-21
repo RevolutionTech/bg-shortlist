@@ -43,7 +43,9 @@ export const settings = bgShortlist
     {
       id: boolean("id").primaryKey().default(true),
       sufficientVotes: integer("sufficient_votes").notNull().default(5),
-      chipCriteria: jsonb("chip_criteria").notNull().default(sql`'[]'::jsonb`),
+      chipCriteria: jsonb("chip_criteria")
+        .notNull()
+        .default(sql`'["collectionStatus","recommendedPlayerCount","playingTime"]'::jsonb`),
       timeZone: text("time_zone").notNull().default("America/Los_Angeles"),
       // The BGG account whose collection, plays and tags the filters read.
       bggUsername: text("bgg_username").notNull().default("LucasConnors"),

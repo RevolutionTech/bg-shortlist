@@ -9,10 +9,16 @@ import { FilterRefusal } from "../filters/errors";
 import { jsonBody } from "../validation";
 import { countGames, SORTS, searchGames } from "./search";
 
-const countBodySchema = z.object({ filter: filterDefinitionSchema.optional() });
+export const searchTextSchema = z.string().trim().min(1).max(100);
+
+const countBodySchema = z.object({
+  filter: filterDefinitionSchema.optional(),
+  search: searchTextSchema.optional(),
+});
 
 const searchBodySchema = z.object({
   filter: filterDefinitionSchema.optional(),
+  search: searchTextSchema.optional(),
   sort: z.enum(SORTS).default("name"),
   direction: z.enum(["asc", "desc"]).default("asc"),
   limit: z.number().int().min(1).max(200).default(50),
@@ -30,10 +36,10 @@ export function createGamesRoutes({ db, verifyAccessToken }: GamesRoutesDependen
   return new Hono<{ Variables: OrganizerVariables }>()
     .use(organizerOnly)
     .post("/count", jsonBody(countBodySchema), async (c) => {
-      const { filter } = c.req.valid("json");
+      const { filter, search } = c.req.valid("json");
       try {
         const count = await asOrganizer(db, c.get("organizerClaims"), (transaction) =>
-          countGames(transaction, filter),
+          countGames(transaction, filter, search),
         );
         return c.json({ count }, 200);
       } catch (error) {
