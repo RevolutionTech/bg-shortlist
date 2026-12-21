@@ -21,5 +21,5 @@ The organizer turns a filter into a shortlist for one event. This record lists t
 
 ## Consequences
 
-- Organizer and participant routes share `/api/shortlists`. A share token has no dashes and a shortlist ID is a UUID, so the organizer `GET /:id` matches only UUIDs. The organizer routes check the token on each route, not for the whole group.
+- Organizer routes are at `/api/shortlists`. Participant routes are at `/api/share/:shareToken`. The two APIs first shared one base path, which forced a sign-in check on each route and a UUID pattern on `GET /:id`. A separate path lets the sign-in check cover the whole organizer group.
 - The tests invent their own games with unique years, so a filter picks a known set and the limit of 500 needs no large fixture.

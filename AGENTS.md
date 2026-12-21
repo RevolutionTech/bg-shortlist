@@ -34,7 +34,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/games/`: `/api/games/count` and `/api/games/search` (with the `search` text). `sorts.ts` is shared with the client.
   - `src/filter-options/`: `/api/filter-options` (values to pick from) and `/api/filter-options/available` (values that give results).
   - `src/settings/`: `/api/settings/chips`.
-  - `src/shortlists/`: `participant-routes.ts` calls only the functions in `bg_shortlist_api`. `organizer-routes.ts` is the organizer API (`shortlist-service.ts`, `shortlist-update.ts`). Both share the base path `/api/shortlists`, so the organizer routes check the token on each route, and `GET` of one shortlist matches only UUIDs. See `docs/decisions/0006-shortlists.md`.
+  - `src/shortlists/`: `participant-routes.ts` calls only the functions in `bg_shortlist_api`. `organizer-routes.ts` is the organizer API (`shortlist-service.ts`, `shortlist-update.ts`). Organizer routes are at `/api/shortlists` and check the token for the whole group. Participant routes are at `/api/share/:shareToken`. See `docs/decisions/0006-shortlists.md`.
   - `drizzle/`: SQL migrations. Do not edit `drizzle/meta/`. Triggers, grants and functions are custom migrations (`pnpm db:generate --custom --name <name>`).
   - `src/test/`: integration tests and their helpers. They run on the `bg_shortlist_test` database. `organizer-client.ts` builds filters and calls the API as the organizer.
 - `e2e/`: Playwright tests. See `e2e/README.md`.

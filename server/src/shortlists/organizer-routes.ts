@@ -93,24 +93,16 @@ export type ShortlistRoutesDependencies = {
 const refusalOf = (error: unknown) =>
   error instanceof ShortlistRefusal || error instanceof FilterRefusal ? error : null;
 
-// `GET /:id` and the participant route `GET /:shareToken` match the same paths. The pattern lets
-// only UUIDs reach this route. A share token has no dashes, so it goes on to the participant
-// route.
-export const SHORTLIST_ID_PATH = "/:id{[0-9a-f-]{36}}";
-
-/**
- * The organizer routes of `/api/shortlists`. Participant routes share this base path, so the
- * sign-in check is on each route and not on the whole group.
- */
 export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutesDependencies) {
   const organizerOnly = createOrganizerOnly(verifyAccessToken);
 
   return new Hono<{ Variables: OrganizerVariables }>()
-    .get("/", organizerOnly, async (c) => {
+    .use(organizerOnly)
+    .get("/", async (c) => {
       const items = await asOrganizer(db, c.get("organizerClaims"), listShortlists);
       return c.json({ shortlists: items }, 200);
     })
-    .post("/", organizerOnly, jsonBody(createBodySchema), async (c) => {
+    .post("/", jsonBody(createBodySchema), async (c) => {
       const body = c.req.valid("json");
       try {
         const created = await asOrganizer(db, c.get("organizerClaims"), (tx) =>
@@ -131,8 +123,7 @@ export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutes
       }
     })
     .get(
-      SHORTLIST_ID_PATH,
-      organizerOnly,
+      "/:id",
       paramValidator(idParamSchema),
       zValidator("query", detailQuerySchema),
       async (c) => {
@@ -144,27 +135,21 @@ export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutes
         return detail ? c.json(detail, 200) : c.json({ error: "not_found" as const }, 404);
       },
     )
-    .patch(
-      "/:id",
-      organizerOnly,
-      paramValidator(idParamSchema),
-      jsonBody(updateBodySchema),
-      async (c) => {
-        const { id } = c.req.valid("param");
-        const changes = c.req.valid("json");
-        try {
-          await asOrganizer(db, c.get("organizerClaims"), (tx) =>
-            updateShortlistDetails(tx, id, changes),
-          );
-          return c.body(null, 204);
-        } catch (error) {
-          const refusal = refusalOf(error);
-          if (refusal) return c.json(refusal.body, refusal.status);
-          throw error;
-        }
-      },
-    )
-    .post("/:id/open", organizerOnly, paramValidator(idParamSchema), async (c) => {
+    .patch("/:id", paramValidator(idParamSchema), jsonBody(updateBodySchema), async (c) => {
+      const { id } = c.req.valid("param");
+      const changes = c.req.valid("json");
+      try {
+        await asOrganizer(db, c.get("organizerClaims"), (tx) =>
+          updateShortlistDetails(tx, id, changes),
+        );
+        return c.body(null, 204);
+      } catch (error) {
+        const refusal = refusalOf(error);
+        if (refusal) return c.json(refusal.body, refusal.status);
+        throw error;
+      }
+    })
+    .post("/:id/open", paramValidator(idParamSchema), async (c) => {
       const { id } = c.req.valid("param");
       try {
         await asOrganizer(db, c.get("organizerClaims"), (tx) => openShortlist(tx, id));
@@ -175,7 +160,7 @@ export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutes
         throw error;
       }
     })
-    .delete("/:id", organizerOnly, paramValidator(idParamSchema), async (c) => {
+    .delete("/:id", paramValidator(idParamSchema), async (c) => {
       const { id } = c.req.valid("param");
       try {
         await asOrganizer(db, c.get("organizerClaims"), (tx) => deleteShortlist(tx, id));
@@ -186,25 +171,19 @@ export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutes
         throw error;
       }
     })
-    .post(
-      "/:id/games",
-      organizerOnly,
-      paramValidator(idParamSchema),
-      jsonBody(addGameBodySchema),
-      async (c) => {
-        const { id } = c.req.valid("param");
-        const { bggId } = c.req.valid("json");
-        try {
-          await asOrganizer(db, c.get("organizerClaims"), (tx) => addGame(tx, id, bggId));
-          return c.json({ bggId }, 201);
-        } catch (error) {
-          const refusal = refusalOf(error);
-          if (refusal) return c.json(refusal.body, refusal.status);
-          throw error;
-        }
-      },
-    )
-    .delete("/:id/games/:bggId", organizerOnly, paramValidator(gameParamSchema), async (c) => {
+    .post("/:id/games", paramValidator(idParamSchema), jsonBody(addGameBodySchema), async (c) => {
+      const { id } = c.req.valid("param");
+      const { bggId } = c.req.valid("json");
+      try {
+        await asOrganizer(db, c.get("organizerClaims"), (tx) => addGame(tx, id, bggId));
+        return c.json({ bggId }, 201);
+      } catch (error) {
+        const refusal = refusalOf(error);
+        if (refusal) return c.json(refusal.body, refusal.status);
+        throw error;
+      }
+    })
+    .delete("/:id/games/:bggId", paramValidator(gameParamSchema), async (c) => {
       const { id, bggId } = c.req.valid("param");
       try {
         await asOrganizer(db, c.get("organizerClaims"), (tx) => removeGame(tx, id, bggId));
@@ -215,7 +194,7 @@ export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutes
         throw error;
       }
     })
-    .get("/:id/update", organizerOnly, paramValidator(idParamSchema), async (c) => {
+    .get("/:id/update", paramValidator(idParamSchema), async (c) => {
       const { id } = c.req.valid("param");
       try {
         const check = await asOrganizer(db, c.get("organizerClaims"), (tx) =>
@@ -228,7 +207,7 @@ export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutes
         throw error;
       }
     })
-    .post("/:id/update", organizerOnly, paramValidator(idParamSchema), async (c) => {
+    .post("/:id/update", paramValidator(idParamSchema), async (c) => {
       const { id } = c.req.valid("param");
       try {
         const result = await asOrganizer(db, c.get("organizerClaims"), (tx) => applyUpdate(tx, id));

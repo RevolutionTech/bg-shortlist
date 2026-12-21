@@ -112,14 +112,14 @@ export function shortlistHelpers(context: TestContext, organizer: OrganizerClien
   /** A participant joins through the public routes and marks the games. */
   async function joinAndMark(shareToken: string, name: string, bggIds: number[]) {
     const deviceToken = newDeviceToken();
-    const joined = await context.request(`/api/shortlists/${shareToken}/participant`, {
+    const joined = await context.request(`/api/share/${shareToken}/participant`, {
       method: "POST",
       deviceToken,
       body: { name },
     });
     if (joined.status !== 200) throw new Error(`Join answered ${joined.status}`);
     for (const bggId of bggIds) {
-      const marked = await context.request(`/api/shortlists/${shareToken}/interests/${bggId}`, {
+      const marked = await context.request(`/api/share/${shareToken}/interests/${bggId}`, {
         method: "PUT",
         deviceToken,
         body: { interested: true },

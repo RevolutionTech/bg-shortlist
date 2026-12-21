@@ -16,7 +16,7 @@ beforeEach(async () => {
 });
 
 async function join(shareToken: string, name: string, deviceToken = newDeviceToken()) {
-  const response = await context.request(`/api/shortlists/${shareToken}/participant`, {
+  const response = await context.request(`/api/share/${shareToken}/participant`, {
     method: "POST",
     deviceToken,
     body: { name },

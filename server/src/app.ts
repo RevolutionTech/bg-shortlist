@@ -38,7 +38,7 @@ export function createApp({ db, verifyAccessToken }: AppDependencies) {
     .route("/filter-options", createFilterOptionsRoutes({ db, verifyAccessToken }))
     .route("/settings", createSettingsRoutes({ db, verifyAccessToken }))
     .route("/shortlists", createShortlistRoutes({ db, verifyAccessToken }))
-    .route("/shortlists", createParticipantRoutes({ db }));
+    .route("/share", createParticipantRoutes({ db }));
 }
 
 export type AppType = ReturnType<typeof createApp>;

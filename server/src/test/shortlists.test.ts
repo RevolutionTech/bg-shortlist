@@ -89,7 +89,7 @@ describe("access", () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
     await helpers.open(created.id);
 
-    const response = await context.request(`/api/shortlists/${created.shareToken}`);
+    const response = await context.request(`/api/share/${created.shareToken}`);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: "open", name: "Friday game night" });

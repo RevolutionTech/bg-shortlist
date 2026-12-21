@@ -72,13 +72,13 @@ export async function joinViaApi(
 ) {
   const deviceToken = `${name.replaceAll(/\W/g, "")}${"x".repeat(40)}`.slice(0, 64);
   const headers = { "X-Device-Token": deviceToken };
-  const joined = await request.post(`${api}/shortlists/${shareToken}/participant`, {
+  const joined = await request.post(`${api}/share/${shareToken}/participant`, {
     headers,
     data: { name },
   });
   expect(joined.status()).toBe(200);
   for (const bggId of bggIds) {
-    const marked = await request.put(`${api}/shortlists/${shareToken}/interests/${bggId}`, {
+    const marked = await request.put(`${api}/share/${shareToken}/interests/${bggId}`, {
       headers,
       data: { interested: true },
     });

@@ -5,7 +5,7 @@ import { readNoContent, readSuccess } from "./api-error";
 import { type GameSummary, useApi } from "./queries";
 
 type Shortlists = ReturnType<typeof useApi>["api"]["shortlists"];
-type ShortlistClient = Shortlists[":id{[0-9a-f-]{36}}"];
+type ShortlistClient = Shortlists[":id"];
 
 export type ShortlistListItem = InferResponseType<Shortlists["$get"], 200>["shortlists"][number];
 export type ShortlistDetail = InferResponseType<ShortlistClient["$get"], 200>;
@@ -37,7 +37,7 @@ export function useShortlist(id: string, sort: ShortlistSort, direction: SortDir
     queryKey: ["shortlist", id, sort, direction],
     queryFn: async () =>
       readSuccess<ShortlistDetail>(
-        await api.api.shortlists[":id{[0-9a-f-]{36}}"].$get({
+        await api.api.shortlists[":id"].$get({
           param: { id },
           query: { sort, dir: direction },
         }),
