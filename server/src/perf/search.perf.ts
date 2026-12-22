@@ -73,7 +73,7 @@ async function buildMainFilter() {
     "Perf outer",
     filterOf(
       reference(innerId),
-      criterion({ criterion: "playingTime", match: { type: "overlaps", from: 30, to: 120 } }),
+      criterion({ criterion: "playingTime", match: { type: "between", from: 30, to: 120 } }),
     ),
   );
   return filterOf(

@@ -81,8 +81,8 @@ export function describeCriterion(node: CriterionNode, names: NameLookup = EMPTY
     }
     case "playingTime": {
       const match = node.match;
-      if (match.type === "fitsWithin") return `Up to ${match.minutes} min`;
-      if (match.type === "overlaps") return `Overlaps ${range(match.from, match.to)} min`;
+      if (match.type === "fitsWithin") return `Fits in ${match.minutes} min`;
+      if (match.type === "atLeast") return `At least ${match.minutes} min`;
       return `${range(match.from, match.to)} min`;
     }
     case "inventoryLocation":

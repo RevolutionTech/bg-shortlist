@@ -122,6 +122,34 @@ describe("text of a criterion", () => {
     ).toBe("Played 3+ times at Home");
   });
 
+  it("writes a time that a game fits in", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playingTime",
+          match: { type: "fitsWithin", minutes: 30 },
+        },
+        names,
+      ),
+    ).toBe("Fits in 30 min");
+  });
+
+  it("writes a time that a game takes at least", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playingTime",
+          match: { type: "atLeast", minutes: 45 },
+        },
+        names,
+      ),
+    ).toBe("At least 45 min");
+  });
+
   it("writes a time range", () => {
     expect(
       describeCriterion(

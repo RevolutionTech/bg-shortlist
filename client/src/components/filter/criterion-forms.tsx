@@ -287,14 +287,12 @@ export function PlayingTimeForm({ initial, onChange }: FormProps<"playingTime">)
   const initialMatch = initial?.match;
   const [matchType, setMatchType] = useState(initialMatch?.type ?? "fitsWithin");
   const [minutes, setMinutes] = useState(
-    initialMatch?.type === "fitsWithin" ? textOf(initialMatch.minutes) : "",
+    initialMatch && initialMatch.type !== "between" ? textOf(initialMatch.minutes) : "",
   );
   const [from, setFrom] = useState(
-    initialMatch && initialMatch.type !== "fitsWithin" ? textOf(initialMatch.from) : "",
+    initialMatch?.type === "between" ? textOf(initialMatch.from) : "",
   );
-  const [to, setTo] = useState(
-    initialMatch && initialMatch.type !== "fitsWithin" ? textOf(initialMatch.to) : "",
-  );
+  const [to, setTo] = useState(initialMatch?.type === "between" ? textOf(initialMatch.to) : "");
 
   const minutesProblem = numberProblem(minutes, 0);
   const fromProblem = numberProblem(from, 0);
@@ -304,11 +302,11 @@ export function PlayingTimeForm({ initial, onChange }: FormProps<"playingTime">)
   const toValue = parseWholeNumber(to);
 
   let match: Extract<CriterionNode, { criterion: "playingTime" }>["match"] | null = null;
-  if (matchType === "fitsWithin") {
-    if (minutesValue !== null && !minutesProblem)
-      match = { type: "fitsWithin", minutes: minutesValue };
-  } else if (fromValue !== null && toValue !== null && !fromProblem && !toProblem) {
-    match = { type: matchType, from: fromValue, to: toValue };
+  if (matchType === "between") {
+    if (fromValue !== null && toValue !== null && !fromProblem && !toProblem)
+      match = { type: "between", from: fromValue, to: toValue };
+  } else if (minutesValue !== null && !minutesProblem) {
+    match = { type: matchType, minutes: minutesValue };
   }
   useReportCriterion<CriterionNode>(
     match && { kind: "criterion", not: isNegated(initial), criterion: "playingTime", match },
@@ -322,12 +320,12 @@ export function PlayingTimeForm({ initial, onChange }: FormProps<"playingTime">)
         value={matchType}
         onChange={setMatchType}
         choices={[
-          { value: "fitsWithin", label: "Fits within a time" },
-          { value: "overlaps", label: "Overlaps a range of minutes" },
-          { value: "between", label: "Is inside a range of minutes" },
+          { value: "fitsWithin", label: "Fits in X minutes" },
+          { value: "atLeast", label: "Takes at least X minutes" },
+          { value: "between", label: "Fits in a range" },
         ]}
       />
-      {matchType === "fitsWithin" ? (
+      {matchType !== "between" ? (
         <NumberField
           label="Minutes"
           value={minutes}
@@ -340,8 +338,30 @@ export function PlayingTimeForm({ initial, onChange }: FormProps<"playingTime">)
           <NumberField label="To minutes" value={to} onChange={setTo} problem={toProblem} />
         </div>
       )}
+      <p className="text-sm text-muted-foreground">
+        {playingTimeExample(matchType, minutesValue, fromValue, toValue)}
+      </p>
     </FormSection>
   );
+}
+
+function playingTimeExample(
+  matchType: "fitsWithin" | "atLeast" | "between",
+  minutes: number | null,
+  from: number | null,
+  to: number | null,
+): string {
+  if (matchType === "between") {
+    if (from === null || to === null)
+      return "The shortest time is at least FROM and the longest at most TO.";
+    return `A game listed as ${from}–${to + 30} min does not fit: it can take more than ${to} min.`;
+  }
+  if (matchType === "fitsWithin") {
+    if (minutes === null) return "The longest listed time is at most X.";
+    return `A game listed as 5–${minutes + 270} min does not fit in ${minutes} min.`;
+  }
+  if (minutes === null) return "The shortest listed time is at least X.";
+  return `A game listed as ${minutes}–${minutes + 60} min takes at least ${minutes} min.`;
 }
 
 export function InventoryLocationForm({
