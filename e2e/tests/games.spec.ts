@@ -85,7 +85,7 @@ test("a saved filter can use another one, and cannot be deleted while it is used
 
   await editor.getByRole("button", { name: "Saved filters" }).click();
   await page.getByRole("menuitem", { name: "Open saved filter…" }).click();
-  await page.getByRole("button", { name: "Owned games" }).click();
+  await page.getByRole("button", { name: "Owned games", exact: true }).click();
   await editor.getByRole("button", { name: "Saved filters" }).click();
   await page.getByRole("menuitem", { name: "Delete…" }).click();
 
