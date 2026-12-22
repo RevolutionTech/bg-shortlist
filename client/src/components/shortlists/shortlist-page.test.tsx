@@ -54,6 +54,28 @@ const rowNames = () =>
     .filter((item) => item.querySelector("span.font-medium"))
     .map((item) => item.querySelector("span.font-medium")?.textContent);
 
+describe("the thumbnails of a shortlist", () => {
+  it("shows the image of a game that has one, and none for a game without one", async () => {
+    const withImage = makeGame(13, "Catan", { imageUrl: "https://images.example/catan.jpg" });
+    const withoutImage = makeGame(230802, "Azul");
+    startFakeServer({
+      shortlists: [
+        openShortlist({ games: [makeShortlistGame(withImage), makeShortlistGame(withoutImage)] }),
+      ],
+    });
+    renderApp("/shortlists/s1", signedIn());
+    const list = await screen.findByRole("list", { name: "Games in the shortlist" });
+
+    const withImageRow = within(list).getByText("Catan").closest("li") as HTMLElement;
+    const withoutImageRow = within(list).getByText("Azul").closest("li") as HTMLElement;
+    expect(within(withImageRow).getByRole("presentation")).toHaveAttribute(
+      "src",
+      "https://images.example/catan.jpg",
+    );
+    expect(within(withoutImageRow).queryByRole("presentation")).not.toBeInTheDocument();
+  });
+});
+
 describe("the details of a shortlist", () => {
   it("shows the name, the dates, the place, the note and the link to the source filter", async () => {
     startFakeServer({ shortlists: [openShortlist()] });
@@ -207,6 +229,34 @@ describe("changing the games", () => {
     expect(server.requestsTo("POST", "/api/games/search").at(-1)?.json).not.toHaveProperty(
       "filter",
     );
+  });
+
+  it("shows the image of each game in the search results", async () => {
+    const withImage = makeGame(9209, "Ticket to Ride", {
+      imageUrl: "https://images.example/ticket-to-ride.jpg",
+    });
+    const withoutImage = makeGame(9210, "Tichu");
+    startFakeServer({
+      games: [catan, withImage, withoutImage],
+      gamesFor: () => [withImage, withoutImage],
+      shortlists: [openShortlist()],
+    });
+    renderApp("/shortlists/s1", signedIn());
+    await screen.findByText("Catan");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add game" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a game" });
+    await userEvent.type(within(dialog).getByLabelText("Search games to add"), "ti");
+
+    const results = await within(dialog).findByRole("list", { name: "Search results" });
+    await within(results).findByText("Tichu");
+    const withImageRow = within(results).getByText("Ticket to Ride").closest("li") as HTMLElement;
+    const withoutImageRow = within(results).getByText("Tichu").closest("li") as HTMLElement;
+    expect(within(withImageRow).getByRole("presentation")).toHaveAttribute(
+      "src",
+      "https://images.example/ticket-to-ride.jpg",
+    );
+    expect(within(withoutImageRow).queryByRole("presentation")).not.toBeInTheDocument();
   });
 
   it("shows the refusal of the server when a game cannot be added", async () => {

@@ -1,5 +1,5 @@
-import { ImageOffIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
-import { useState } from "react";
+import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
+import { GameThumbnail } from "@/components/game-thumbnail";
 import { ParticipantTag } from "@/components/shortlists/participant-dot";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,29 +33,6 @@ function asGameSummary(game: ShareGame): GameSummary {
     lastPlayedOn: game.last_played_on,
     acquisitionDate: game.acquisition_date,
   };
-}
-
-function GameImage({ game }: { game: ShareGame }) {
-  const [hasImageFailed, setHasImageFailed] = useState(false);
-  if (game.image_url && !hasImageFailed) {
-    return (
-      <img
-        src={game.image_url}
-        alt=""
-        loading="lazy"
-        onError={() => setHasImageFailed(true)}
-        className="size-20 shrink-0 rounded-lg bg-muted object-cover"
-      />
-    );
-  }
-  return (
-    <div
-      aria-hidden="true"
-      className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
-    >
-      <ImageOffIcon className="size-6" />
-    </div>
-  );
 }
 
 function VoteButton({
@@ -107,7 +84,7 @@ function GameCard({
   return (
     <li className="flex flex-col gap-2 rounded-xl border p-3">
       <div className="flex gap-3">
-        <GameImage game={game} />
+        <GameThumbnail imageUrl={game.image_url} className="size-20" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex items-baseline gap-2">
             <h3 className="min-w-0 flex-1 font-medium break-words">{game.name}</h3>

@@ -1,5 +1,6 @@
 import { SearchIcon } from "lucide-react";
 import { useState } from "react";
+import { GameThumbnail } from "@/components/game-thumbnail";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -81,7 +82,8 @@ export function AddGameDialog({
         )}
         <ul aria-label="Search results" className="flex flex-col">
           {(search === "" ? [] : (results.data?.games ?? [])).map((game) => (
-            <li key={game.bggId} className="flex items-center gap-2 border-b py-2">
+            <li key={game.bggId} className="flex items-center gap-3 border-b py-2">
+              <GameThumbnail imageUrl={game.imageUrl} className="size-10" />
               <span className="min-w-0 flex-1 break-words">
                 {game.name}{" "}
                 <span className="text-sm text-muted-foreground">({yearText(game)})</span>
