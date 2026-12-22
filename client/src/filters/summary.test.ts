@@ -113,13 +113,120 @@ describe("text of a criterion", () => {
         {
           kind: "criterion",
           not: false,
-          criterion: "playCountAtLocation",
-          location: "Home",
+          criterion: "playCount",
           match: { type: "atLeast", count: 3 },
+          location: { type: "isOneOf", values: ["Home", "Cafe"] },
         },
         names,
       ),
-    ).toBe("Played 3+ times at Home");
+    ).toBe("Played 3+ times at Home or Cafe");
+  });
+
+  it("says with how many players a play count applies", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "atLeast", count: 2 },
+          players: { type: "equals", players: 4 },
+        },
+        names,
+      ),
+    ).toBe("Played 2+ times, with 4 players");
+  });
+
+  it("says a range of players", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "played" },
+          players: { type: "between", from: 3, to: 5 },
+        },
+        names,
+      ),
+    ).toBe("Played, with 3–5 players");
+  });
+
+  it("says the players with a minimum and a maximum", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "played" },
+          players: { type: "atMost", players: 2 },
+        },
+        names,
+      ),
+    ).toBe("Played, with at most 2 players");
+  });
+
+  it("says the days that a play count applies from", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "notPlayed" },
+          playedOn: { from: "2025-01-01" },
+        },
+        names,
+      ),
+    ).toBe("Never played, since 2025-01-01");
+  });
+
+  it("says the days that a play count applies until", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "played" },
+          playedOn: { to: "2025-06-30" },
+        },
+        names,
+      ),
+    ).toBe("Played, until 2025-06-30");
+  });
+
+  it("says a range of days", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "played" },
+          playedOn: { from: "2025-01-01", to: "2025-06-30" },
+        },
+        names,
+      ),
+    ).toBe("Played, from 2025-01-01 to 2025-06-30");
+  });
+
+  it("says every subfilter of a play count in one text", () => {
+    expect(
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "atLeast", count: 2 },
+          location: { type: "isOneOf", values: ["Home"] },
+          players: { type: "equals", players: 4 },
+          playedOn: { from: "2025-01-01" },
+        },
+        names,
+      ),
+    ).toBe("Played 2+ times at Home, with 4 players, since 2025-01-01");
   });
 
   it("writes a time that a game fits in", () => {

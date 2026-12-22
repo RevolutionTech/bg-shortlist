@@ -37,6 +37,25 @@ const playCountMatch = z.discriminatedUnion("type", [
   z.object({ type: z.literal("notPlayed") }),
 ]);
 
+const isoDate = z.iso.date();
+
+/** Narrows the plays that a play count adds up. */
+const playedOnRange = z
+  .object({ from: isoDate.optional(), to: isoDate.optional() })
+  .refine((range) => range.from !== undefined || range.to !== undefined, {
+    message: "Give a from date, a to date, or both",
+  })
+  .refine((range) => range.from === undefined || range.to === undefined || range.from <= range.to, {
+    message: "from must not be after to",
+  });
+
+const playersAtPlay = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("equals"), players: positiveInteger }),
+  z.object({ type: z.literal("atLeast"), players: positiveInteger }),
+  z.object({ type: z.literal("atMost"), players: positiveInteger }),
+  inclusiveRange("between", positiveInteger),
+]);
+
 const insufficientData = z.enum(["include", "exclude"]).default("exclude");
 
 const criterionOf = <Shape extends z.ZodRawShape>(shape: Shape) =>
@@ -89,11 +108,14 @@ const criterionNode = z.discriminatedUnion("criterion", [
       z.object({ type: z.literal("hasNone") }),
     ]),
   }),
-  criterionOf({ criterion: z.literal("playCount"), match: playCountMatch }),
   criterionOf({
-    criterion: z.literal("playCountAtLocation"),
-    location: nonEmptyText,
+    criterion: z.literal("playCount"),
     match: playCountMatch,
+    location: z
+      .object({ type: z.literal("isOneOf"), values: nonEmptyList(nonEmptyText) })
+      .optional(),
+    playedOn: playedOnRange.optional(),
+    players: playersAtPlay.optional(),
   }),
   criterionOf({
     criterion: z.literal("officialPlayerCount"),

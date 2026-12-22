@@ -105,6 +105,13 @@ async function buildMainFilter() {
           { not: true },
         ),
         criterion({ criterion: "playCount", match: { type: "atLeast", count: 3 } }),
+        criterion({
+          criterion: "playCount",
+          match: { type: "atLeast", count: 1 },
+          location: { type: "isOneOf", values: ["Location 1", "Location 2"] },
+          players: { type: "atLeast", players: 4 },
+          playedOn: { from: "2015-01-01" },
+        }),
       ],
       { not: true },
     ),

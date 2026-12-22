@@ -139,10 +139,7 @@ function compileCriterion(node: CriterionNode, context: CompileContext): SQL {
     }
 
     case "playCount":
-      return compilePlayCount(node.match, playCountSubquery(context));
-
-    case "playCountAtLocation":
-      return compilePlayCount(node.match, playCountSubquery(context, node.location));
+      return compilePlayCount(node.match, playCountSubquery(context, node));
 
     case "officialPlayerCount": {
       const match = node.match;
@@ -200,10 +197,41 @@ function compileLinkedIds(table: SQL, column: SQL, ids: readonly number[], mustH
   return sql`(select count(distinct link.${column}) ${matching}) = ${wanted.length}::integer`;
 }
 
-function playCountSubquery(context: CompileContext, location?: string) {
-  const locationCondition = location === undefined ? sql`` : sql` and p.location = ${location}`;
+// Each subfilter narrows the plays that are added up. A play with no date or no player count never
+// passes a subfilter on that value, so the comparisons need no NULL handling.
+function playCountSubquery(
+  context: CompileContext,
+  node: Extract<CriterionNode, { criterion: "playCount" }>,
+) {
+  const conditions: SQL[] = [];
+  if (node.location) {
+    conditions.push(sql`p.location in ${list(distinct(node.location.values))}`);
+  }
+  if (node.playedOn?.from !== undefined) {
+    conditions.push(sql`p.played_on >= ${node.playedOn.from}::date`);
+  }
+  if (node.playedOn?.to !== undefined) {
+    conditions.push(sql`p.played_on <= ${node.playedOn.to}::date`);
+  }
+  if (node.players) conditions.push(playersCondition(node.players));
+  const narrowing = conditions.map((condition) => sql` and ${condition}`);
   return sql`coalesce((select sum(p.quantity) from bgg.plays p
-    where p.bgg_id = g.bgg_id and p.username = ${context.bggUsername}${locationCondition}), 0)`;
+    where p.bgg_id = g.bgg_id and p.username = ${context.bggUsername}${sql.join(narrowing, sql``)}), 0)`;
+}
+
+function playersCondition(
+  match: NonNullable<Extract<CriterionNode, { criterion: "playCount" }>["players"]>,
+): SQL {
+  switch (match.type) {
+    case "equals":
+      return sql`p.player_count = ${match.players}::integer`;
+    case "atLeast":
+      return sql`p.player_count >= ${match.players}::integer`;
+    case "atMost":
+      return sql`p.player_count <= ${match.players}::integer`;
+    case "between":
+      return sql`p.player_count between ${match.from}::integer and ${match.to}::integer`;
+  }
 }
 
 function compilePlayCount(

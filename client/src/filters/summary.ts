@@ -31,25 +31,55 @@ function joinList(names: string[], connector: "or" | "and") {
 
 const range = (from: number, to: number) => (from === to ? String(from) : `${from}–${to}`);
 
-function playCountText(
-  match: Extract<CriterionNode, { criterion: "playCount" }>["match"],
-  place: string,
-) {
+function playCountText(node: Extract<CriterionNode, { criterion: "playCount" }>) {
   const times = (count: number) => (count === 1 ? "1 time" : `${count} times`);
+  const { match } = node;
+  const place = node.location ? ` at ${joinList(node.location.values, "or")}` : "";
+  let text: string;
   switch (match.type) {
     case "equals":
-      return `Played ${times(match.count)}${place}`;
+      text = `Played ${times(match.count)}${place}`;
+      break;
     case "atLeast":
-      return `Played ${match.count}+ times${place}`;
+      text = `Played ${match.count}+ times${place}`;
+      break;
     case "atMost":
-      return `Played at most ${times(match.count)}${place}`;
+      text = `Played at most ${times(match.count)}${place}`;
+      break;
     case "between":
-      return `Played ${range(match.from, match.to)} times${place}`;
+      text = `Played ${range(match.from, match.to)} times${place}`;
+      break;
     case "played":
-      return `Played${place}`;
+      text = `Played${place}`;
+      break;
     case "notPlayed":
-      return `Never played${place}`;
+      text = `Never played${place}`;
+      break;
   }
+  return [text, playersText(node.players), playedOnText(node.playedOn)]
+    .filter((part) => part !== null)
+    .join(", ");
+}
+
+function playersText(players: Extract<CriterionNode, { criterion: "playCount" }>["players"]) {
+  if (!players) return null;
+  switch (players.type) {
+    case "equals":
+      return `with ${players.players} ${players.players === 1 ? "player" : "players"}`;
+    case "atLeast":
+      return `with ${players.players}+ players`;
+    case "atMost":
+      return `with at most ${players.players} ${players.players === 1 ? "player" : "players"}`;
+    case "between":
+      return `with ${range(players.from, players.to)} players`;
+  }
+}
+
+function playedOnText(range: Extract<CriterionNode, { criterion: "playCount" }>["playedOn"]) {
+  if (!range) return null;
+  if (range.from !== undefined && range.to !== undefined)
+    return `from ${range.from} to ${range.to}`;
+  return range.from !== undefined ? `since ${range.from}` : `until ${range.to}`;
 }
 
 /** A short plain-language text for a criterion. It has no NOT, because the node adds that. */
@@ -90,9 +120,7 @@ export function describeCriterion(node: CriterionNode, names: NameLookup = EMPTY
         ? "No inventory location"
         : `Location: ${joinList(node.match.values, "or")}`;
     case "playCount":
-      return playCountText(node.match, "");
-    case "playCountAtLocation":
-      return playCountText(node.match, ` at ${node.location}`);
+      return playCountText(node);
     case "officialPlayerCount": {
       const match = node.match;
       if (match.type === "supports") return `Supports ${match.players} players`;
