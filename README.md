@@ -1,8 +1,15 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="client/public/apple-touch-icon.png" />
+    <img src="client/public/logo.png" alt="Board Game Shortlist logo" width="128" />
+  </picture>
+</p>
+
 # Board Game Shortlist
 
 Board Game Shortlist helps one organizer pick board games for an event. The organizer builds a shortlist from filters on a BoardGameGeek (BGG) collection. Participants open a share link, join with a name, and give a thumbs up or a thumbs down to the games.
 
-The organizer can search the games, build filters, and save them. The organizer can also make a shortlist from a filter, open it, share the link or QR code, and see the votes. Participants open the share link to join and vote on games. The pages show the "Powered by BGG" logo, which needs the file `client/public/powered-by-bgg.svg` (from boardgamegeek.com/using_the_xml_api).
+The organizer can search the games, build filters, and save them. The organizer can also make a shortlist from a filter, open it, share the link or QR code, and see the votes. Participants open the share link to join and vote on games. The pages show the "Powered by BGG" logo, which needs the files `client/public/powered-by-bgg.svg` and `powered-by-bgg-reversed.svg` for dark mode (from boardgamegeek.com/using_the_xml_api).
 
 ## Fixture schema
 
