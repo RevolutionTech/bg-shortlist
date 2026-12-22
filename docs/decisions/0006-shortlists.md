@@ -1,0 +1,26 @@
+# 0006: Organizer Shortlists
+
+Status: accepted
+
+## Context
+
+The organizer turns a filter into a shortlist for one event. This record lists the rules that the organizer chose.
+
+## Decision
+
+- **Phases.** Draft (the organizer edits), Open (participants mark games), Past (the end date is before today in `settings.time_zone`). A Draft can open. It never goes back. Any phase can be deleted.
+- **A shortlist is a copy.** Create copies the games that match the filter now. A later change to the filter or to the BGG data does not change the list. The shortlist keeps a copy of the filter and a link to the saved filter, if there is one.
+- **Update from filter** is an explicit step with a preview. It removes only games that the filter added and that no longer match. Games that the organizer added by hand stay. It adds every matching game that is not in the list, also games that the organizer removed by hand. A removed game is never deleted: its row stays with `is_active = false`, so its marks come back when the game comes back.
+- **Which filter an update uses.** A shortlist from a saved filter follows the current definition of that filter. Applying the update stores it as the new copy. A shortlist from an unsaved filter uses its stored copy. Saved filters in it resolve to their current versions.
+- **When the page offers an update.** A cheap check runs first. The source filter, or a saved filter that it refers to at any depth, has a newer definition than the last update, or a BGG sync succeeded after the last update. Only then the server computes the diff. The page shows the banner only if the diff is not empty. Apply computes the diff again, in the same transaction, with the shortlist row locked.
+- **At most 500 active games.** Create refuses with 400 `too_many_games`. Add by hand and apply refuse with 409. The limit keeps the page and the share page quick on a phone.
+- **Past is read-only.** Every change except delete answers 409 `shortlist_past`. The organizer may set the end date of an Open shortlist before today. It is then Past at once.
+- **Responded** means a participant has at least one mark on an active game. A participant with no such mark has not responded.
+- **Share link** is `<origin>/s/<share token>`. The QR code shows only for an Open shortlist.
+- **Participant colors.** There are 9 colors that differ clearly from each other: red, orange, yellow, green, cyan, blue, purple, pink, brown. A new participant gets a color that few people use on the shortlist. A color is never the only cue: the name is always shown. The color is not the same as that of another participant with the same name, unless all colors are in use.
+- **The app does not store which games the organizer selects.**
+
+## Consequences
+
+- Organizer routes are at `/api/shortlists`. Participant routes are at `/api/share/:shareToken`. The two APIs first shared one base path, which forced a sign-in check on each route and a UUID pattern on `GET /:id`. A separate path lets the sign-in check cover the whole organizer group.
+- The tests invent their own games with unique years, so a filter picks a known set and the limit of 500 needs no large fixture.

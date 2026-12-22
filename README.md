@@ -2,7 +2,7 @@
 
 Board Game Shortlist helps one organizer pick board games for an event. The organizer builds a shortlist from filters on a BoardGameGeek (BGG) collection. Participants open a share link, join with a name, and mark the games they want to play.
 
-The organizer can search the games, build filters, and save them. The shortlist features come in later milestones.
+The organizer can search the games, build filters, and save them. The organizer can also make a shortlist from a filter, open it, share the link or QR code, and see the votes. The participant page comes in a later milestone.
 
 ## Fixture schema
 

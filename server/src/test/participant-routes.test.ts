@@ -30,15 +30,15 @@ async function countRows(table: typeof participants | typeof interests) {
   return rows.length;
 }
 
-describe("GET /api/shortlists/:shareToken", () => {
+describe("GET /api/share/:shareToken", () => {
   it("answers 404 for an unknown share token", async () => {
-    const response = await context.request("/api/shortlists/doesnotexist");
+    const response = await context.request("/api/share/doesnotexist");
     expect(response.status).toBe(404);
   });
 
   it("returns only the status and name of a Draft shortlist", async () => {
     const shortlist = await context.seedShortlist({ status: "draft" });
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}`);
+    const response = await context.request(`/api/share/${shortlist.shareToken}`);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "draft", name: "Friday game night" });
   });
@@ -47,7 +47,7 @@ describe("GET /api/shortlists/:shareToken", () => {
     const shortlist = await context.seedShortlist({
       games: [{ bggId: CATAN }, { bggId: AZUL, isActive: false }],
     });
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}`);
+    const response = await context.request(`/api/share/${shortlist.shareToken}`);
     expect(response.status).toBe(200);
     const view = await readVisibleShortlist(response);
     expect(view).toMatchObject({
@@ -80,20 +80,20 @@ describe("GET /api/shortlists/:shareToken", () => {
 
   it("reports an Open shortlist whose end date has passed as past", async () => {
     const shortlist = await context.seedShortlist({ endDate: LONG_PAST_DATE });
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}`);
+    const response = await context.request(`/api/share/${shortlist.shareToken}`);
     expect(((await response.json()) as { status: string }).status).toBe("past");
   });
 
   it("never returns device tokens", async () => {
     const shortlist = await context.seedShortlist();
     const deviceToken = newDeviceToken();
-    await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "POST",
       deviceToken,
       body: { name: "Sam" },
     });
 
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}`, {
       deviceToken,
     });
     const text = await response.text();
@@ -107,17 +107,17 @@ describe("GET /api/shortlists/:shareToken", () => {
   it("returns the participant of the calling device as me, and nobody for another device", async () => {
     const shortlist = await context.seedShortlist();
     const deviceToken = newDeviceToken();
-    await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "POST",
       deviceToken,
       body: { name: "Sam" },
     });
 
     const mine = await readVisibleShortlist(
-      await context.request(`/api/shortlists/${shortlist.shareToken}`, { deviceToken }),
+      await context.request(`/api/share/${shortlist.shareToken}`, { deviceToken }),
     );
     const theirs = await readVisibleShortlist(
-      await context.request(`/api/shortlists/${shortlist.shareToken}`, {
+      await context.request(`/api/share/${shortlist.shareToken}`, {
         deviceToken: newDeviceToken(),
       }),
     );
@@ -133,7 +133,7 @@ describe("GET /api/shortlists/:shareToken", () => {
     await context.seedInterest(participant.id, CATAN);
     await context.seedInterest(participant.id, AZUL);
     const readInterestGameIds = async () => {
-      const response = await context.request(`/api/shortlists/${shortlist.shareToken}`);
+      const response = await context.request(`/api/share/${shortlist.shareToken}`);
       const view = (await response.json()) as { interests: { bgg_id: number }[] };
       return view.interests.map((interest) => interest.bgg_id).sort();
     };
@@ -154,17 +154,17 @@ describe("GET /api/shortlists/:shareToken", () => {
 
   it("answers 400 for a device token that is too short", async () => {
     const shortlist = await context.seedShortlist();
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}`, {
       deviceToken: "short",
     });
     expect(response.status).toBe(400);
   });
 });
 
-describe("POST /api/shortlists/:shareToken/participant", () => {
+describe("POST /api/share/:shareToken/participant", () => {
   it("joins an Open shortlist and trims the name", async () => {
     const shortlist = await context.seedShortlist();
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "POST",
       deviceToken: newDeviceToken(),
       body: { name: "  Sam  " },
@@ -175,7 +175,7 @@ describe("POST /api/shortlists/:shareToken/participant", () => {
 
   it("answers 404 and creates nobody for an unknown share token", async () => {
     await context.seedShortlist();
-    const response = await context.request("/api/shortlists/doesnotexist/participant", {
+    const response = await context.request("/api/share/doesnotexist/participant", {
       method: "POST",
       deviceToken: newDeviceToken(),
       body: { name: "Sam" },
@@ -186,7 +186,7 @@ describe("POST /api/shortlists/:shareToken/participant", () => {
 
   it("refuses a join on a Draft shortlist", async () => {
     const shortlist = await context.seedShortlist({ status: "draft" });
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "POST",
       deviceToken: newDeviceToken(),
       body: { name: "Sam" },
@@ -197,7 +197,7 @@ describe("POST /api/shortlists/:shareToken/participant", () => {
 
   it("refuses a join on a Past shortlist", async () => {
     const shortlist = await context.seedShortlist({ endDate: LONG_PAST_DATE });
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "POST",
       deviceToken: newDeviceToken(),
       body: { name: "Sam" },
@@ -208,7 +208,7 @@ describe("POST /api/shortlists/:shareToken/participant", () => {
 
   it("answers 400 for an empty name", async () => {
     const shortlist = await context.seedShortlist();
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "POST",
       deviceToken: newDeviceToken(),
       body: { name: "   " },
@@ -219,7 +219,7 @@ describe("POST /api/shortlists/:shareToken/participant", () => {
   it("answers 400 for a name of 41 characters, and accepts 40", async () => {
     const shortlist = await context.seedShortlist();
     const join = (name: string) =>
-      context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+      context.request(`/api/share/${shortlist.shareToken}/participant`, {
         method: "POST",
         deviceToken: newDeviceToken(),
         body: { name },
@@ -230,7 +230,7 @@ describe("POST /api/shortlists/:shareToken/participant", () => {
 
   it("answers 400 without a device token", async () => {
     const shortlist = await context.seedShortlist();
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "POST",
       body: { name: "Sam" },
     });
@@ -238,19 +238,19 @@ describe("POST /api/shortlists/:shareToken/participant", () => {
   });
 });
 
-describe("PATCH /api/shortlists/:shareToken/participant", () => {
+describe("PATCH /api/share/:shareToken/participant", () => {
   it("renames the participant and keeps the color", async () => {
     const shortlist = await context.seedShortlist();
     const deviceToken = newDeviceToken();
     const joined = await readParticipant(
-      await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+      await context.request(`/api/share/${shortlist.shareToken}/participant`, {
         method: "POST",
         deviceToken,
         body: { name: "Sam" },
       }),
     );
 
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "PATCH",
       deviceToken,
       body: { name: "Samantha" },
@@ -264,7 +264,7 @@ describe("PATCH /api/shortlists/:shareToken/participant", () => {
     const shortlist = await context.seedShortlist();
     await context.seedParticipant(shortlist.id, { name: "Sam", color: "red" });
 
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "PATCH",
       deviceToken: newDeviceToken(),
       body: { name: "Intruder" },
@@ -280,7 +280,7 @@ describe("PATCH /api/shortlists/:shareToken/participant", () => {
     const deviceToken = newDeviceToken();
     await context.seedParticipant(shortlist.id, { name: "Sam", color: "red", deviceToken });
 
-    const response = await context.request("/api/shortlists/doesnotexist/participant", {
+    const response = await context.request("/api/share/doesnotexist/participant", {
       method: "PATCH",
       deviceToken,
       body: { name: "Samantha" },
@@ -296,7 +296,7 @@ describe("PATCH /api/shortlists/:shareToken/participant", () => {
     const deviceToken = newDeviceToken();
     await context.seedParticipant(shortlist.id, { name: "Sam", color: "red", deviceToken });
 
-    const response = await context.request(`/api/shortlists/${shortlist.shareToken}/participant`, {
+    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "PATCH",
       deviceToken,
       body: { name: "Samantha" },
@@ -308,9 +308,9 @@ describe("PATCH /api/shortlists/:shareToken/participant", () => {
   });
 });
 
-describe("PUT /api/shortlists/:shareToken/interests/:bggId", () => {
+describe("PUT /api/share/:shareToken/interests/:bggId", () => {
   async function joinAs(shareToken: string, deviceToken: string) {
-    await context.request(`/api/shortlists/${shareToken}/participant`, {
+    await context.request(`/api/share/${shareToken}/participant`, {
       method: "POST",
       deviceToken,
       body: { name: "Sam" },
@@ -323,7 +323,7 @@ describe("PUT /api/shortlists/:shareToken/interests/:bggId", () => {
     deviceToken: string,
     interested: boolean,
   ) {
-    return context.request(`/api/shortlists/${shareToken}/interests/${bggId}`, {
+    return context.request(`/api/share/${shareToken}/interests/${bggId}`, {
       method: "PUT",
       deviceToken,
       body: { interested },
@@ -439,7 +439,7 @@ describe("PUT /api/shortlists/:shareToken/interests/:bggId", () => {
     await joinAs(shortlist.shareToken, deviceToken);
 
     const response = await context.request(
-      `/api/shortlists/${shortlist.shareToken}/interests/${CATAN}`,
+      `/api/share/${shortlist.shareToken}/interests/${CATAN}`,
       { method: "PUT", deviceToken, body: { interested: "yes" } },
     );
 
@@ -453,7 +453,7 @@ describe("the database", () => {
     const second = await context.seedShortlist();
     await context.seedParticipant(first.id, { name: "Sam", color: "red" });
 
-    const response = await context.request(`/api/shortlists/${second.shareToken}`);
+    const response = await context.request(`/api/share/${second.shareToken}`);
     const view = (await response.json()) as { participants: unknown[] };
 
     expect(view.participants).toEqual([]);

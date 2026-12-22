@@ -2,14 +2,11 @@
 export const PARTICIPANT_COLORS = [
   "red",
   "orange",
-  "amber",
-  "lime",
+  "yellow",
   "green",
-  "teal",
   "cyan",
   "blue",
-  "indigo",
-  "violet",
+  "purple",
   "pink",
   "brown",
 ] as const;

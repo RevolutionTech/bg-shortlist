@@ -1,5 +1,6 @@
 import type { FilterDefinition } from "@bg-shortlist/server/filters/definition";
 import type { FilterOptions, FilterUsages, GameSummary } from "@/lib/queries";
+import type { ShortlistDetail, ShortlistGame, UpdateCheck } from "@/lib/shortlist-queries";
 import { type RecordedRequest, stubApi } from "./render-app";
 
 export type FakeSavedFilter = {
@@ -45,6 +46,42 @@ export function makeGame(
   };
 }
 
+export type FakeShortlist = ShortlistDetail;
+
+export function makeShortlistGame(
+  game: GameSummary,
+  changes: Partial<Pick<ShortlistGame, "votes" | "voters" | "addedBy">> = {},
+): ShortlistGame {
+  return {
+    ...game,
+    addedBy: "filter",
+    votes: changes.voters?.length ?? 0,
+    voters: [],
+    ...changes,
+  };
+}
+
+export function makeShortlist(
+  id: string,
+  name: string,
+  changes: Partial<FakeShortlist> = {},
+): FakeShortlist {
+  return {
+    id,
+    shareToken: `token${id}`,
+    name,
+    startDate: "2999-05-01",
+    endDate: "2999-05-02",
+    location: null,
+    note: null,
+    phase: "draft",
+    sourceFilter: null,
+    games: [],
+    participants: [],
+    ...changes,
+  };
+}
+
 export type FakeServerOptions = {
   email?: string;
   games?: GameSummary[];
@@ -60,6 +97,9 @@ export type FakeServerOptions = {
   savedFilters?: FakeSavedFilter[];
   usages?: Record<string, FilterUsages>;
   chips?: string[];
+  shortlists?: FakeShortlist[];
+  /** The answer of the update check for each shortlist ID. The default is no update. */
+  updates?: Record<string, UpdateCheck>;
 };
 
 type Failure = { method: string; path: RegExp; status: number; body: unknown };
@@ -74,6 +114,8 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
   let chips = settings.chips ?? ["collectionStatus", "recommendedPlayerCount", "playingTime"];
   const failures: Failure[] = [];
   let nextId = 1;
+  const shortlists = (settings.shortlists ?? []).map((shortlist) => ({ ...shortlist }));
+  const updates = { ...settings.updates };
 
   const options: FilterOptions = { ...EMPTY_OPTIONS, ...settings.options };
   const allGames = settings.games ?? [];
@@ -94,6 +136,109 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
       (filter) =>
         filter.id !== exceptId && filter.name.trim().toLowerCase() === name.trim().toLowerCase(),
     );
+
+  const listItemOf = (shortlist: FakeShortlist) => ({
+    id: shortlist.id,
+    name: shortlist.name,
+    startDate: shortlist.startDate,
+    endDate: shortlist.endDate,
+    location: shortlist.location,
+    phase: shortlist.phase,
+    gameCount: shortlist.games.length,
+    participantCount: shortlist.participants.length,
+    createdAt: NOW,
+  });
+
+  function sortedGames(shortlist: FakeShortlist, sort: string, direction: string) {
+    const sign = direction === "asc" ? 1 : -1;
+    return [...shortlist.games].sort((first, second) => {
+      const byVotes = sort === "votes" ? (first.votes - second.votes) * sign : 0;
+      const byName = first.name.localeCompare(second.name) * (sort === "name" ? sign : 1);
+      return byVotes || byName;
+    });
+  }
+
+  function respondToShortlists(
+    pathname: string,
+    method: string,
+    url: URL,
+    body: Record<string, unknown>,
+  ): Response | null {
+    if (!pathname.startsWith("/api/shortlists")) return null;
+    if (pathname === "/api/shortlists" && method === "GET") {
+      return Response.json({ shortlists: shortlists.map(listItemOf) });
+    }
+    if (pathname === "/api/shortlists" && method === "POST") {
+      const created = makeShortlist(`created-${nextId++}`, String(body.name), {
+        startDate: String(body.startDate),
+        endDate: String(body.endDate),
+        location: (body.location as string | null) ?? null,
+        note: (body.note as string | null) ?? null,
+        games: (settings.gamesFor ? settings.gamesFor({}) : allGames).map((game) =>
+          makeShortlistGame(game),
+        ),
+      });
+      shortlists.push(created);
+      return Response.json(
+        { ...listItemOf(created), shareToken: created.shareToken },
+        { status: 201 },
+      );
+    }
+    const match = pathname.match(
+      /^\/api\/shortlists\/([^/]+)(?:\/(open|games|update))?(?:\/(\d+))?$/,
+    );
+    const shortlist = shortlists.find((entry) => entry.id === match?.[1]);
+    if (!match || !shortlist) return Response.json({ error: "not_found" }, { status: 404 });
+    const [, , part, gameId] = match;
+
+    if (!part && method === "GET") {
+      const sort = url.searchParams.get("sort") ?? "votes";
+      const direction = url.searchParams.get("dir") ?? "desc";
+      return Response.json({ ...shortlist, games: sortedGames(shortlist, sort, direction) });
+    }
+    if (!part && method === "PATCH") {
+      Object.assign(shortlist, body);
+      return new Response(null, { status: 204 });
+    }
+    if (!part && method === "DELETE") {
+      shortlists.splice(shortlists.indexOf(shortlist), 1);
+      return new Response(null, { status: 204 });
+    }
+    if (part === "open") {
+      shortlist.phase = "open";
+      return new Response(null, { status: 204 });
+    }
+    if (part === "games" && method === "POST") {
+      const game = allGames.find((entry) => entry.bggId === body.bggId);
+      if (!game) return Response.json({ error: "game_not_found" }, { status: 404 });
+      shortlist.games.push(makeShortlistGame(game, { addedBy: "organizer" }));
+      return Response.json({ bggId: game.bggId }, { status: 201 });
+    }
+    if (part === "games" && method === "DELETE") {
+      shortlist.games = shortlist.games.filter((game) => game.bggId !== Number(gameId));
+      return new Response(null, { status: 204 });
+    }
+    if (part === "update" && method === "GET") {
+      return Response.json(updates[shortlist.id] ?? { updateAvailable: false });
+    }
+    if (part === "update" && method === "POST") {
+      const check = updates[shortlist.id];
+      if (check?.updateAvailable) {
+        const removed = new Set(check.removes.map((game) => game.bggId));
+        shortlist.games = shortlist.games.filter((game) => !removed.has(game.bggId));
+        for (const add of check.adds) {
+          const game = allGames.find((entry) => entry.bggId === add.bggId);
+          if (game) shortlist.games.push(makeShortlistGame(game));
+        }
+      }
+      updates[shortlist.id] = { updateAvailable: false };
+      return Response.json({
+        added: check?.updateAvailable ? check.adds.length : 0,
+        removed: check?.updateAvailable ? check.removes.length : 0,
+      });
+    }
+    return null;
+  }
 
   function respond(url: URL, request: RecordedRequest): Response {
     const { pathname } = url;
@@ -154,6 +299,9 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
       return Response.json(fullOf(created), { status: 201 });
     }
 
+    const shortlistResponse = respondToShortlists(pathname, method, url, body);
+    if (shortlistResponse) return shortlistResponse;
+
     const match = pathname.match(/^\/api\/filters\/([^/]+)(\/usages|\/duplicate)?$/);
     if (match) {
       const filter = savedFilters.find((entry) => entry.id === match[1]);
@@ -193,6 +341,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
   return {
     requests,
     savedFilters,
+    shortlists,
     /** The next request with this method and path gets this answer instead. */
     failNext(method: string, path: RegExp, status: number, body: unknown) {
       failures.push({ method, path, status, body });

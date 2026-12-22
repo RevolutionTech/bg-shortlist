@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SShareTokenRouteImport } from './routes/s/$shareToken'
+import { Route as ShortlistsIndexRouteImport } from './routes/shortlists/index'
+import { Route as ShortlistsIdRouteImport } from './routes/shortlists/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +30,60 @@ const SShareTokenRoute = SShareTokenRouteImport.update({
   path: '/s/$shareToken',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShortlistsIndexRoute = ShortlistsIndexRouteImport.update({
+  id: '/shortlists/',
+  path: '/shortlists/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShortlistsIdRoute = ShortlistsIdRouteImport.update({
+  id: '/shortlists/$id',
+  path: '/shortlists/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/s/$shareToken': typeof SShareTokenRoute
+  '/shortlists/$id': typeof ShortlistsIdRoute
+  '/shortlists/': typeof ShortlistsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/s/$shareToken': typeof SShareTokenRoute
+  '/shortlists/$id': typeof ShortlistsIdRoute
+  '/shortlists': typeof ShortlistsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/s/$shareToken': typeof SShareTokenRoute
+  '/shortlists/$id': typeof ShortlistsIdRoute
+  '/shortlists/': typeof ShortlistsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/s/$shareToken'
+  fullPaths:
+    '/' | '/sign-in' | '/s/$shareToken' | '/shortlists/$id' | '/shortlists/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/sign-in' | '/s/$shareToken'
-  id: '__root__' | '/' | '/sign-in' | '/s/$shareToken'
+  to: '/' | '/sign-in' | '/s/$shareToken' | '/shortlists/$id' | '/shortlists'
+  id:
+    | '__root__'
+    | '/'
+    | '/sign-in'
+    | '/s/$shareToken'
+    | '/shortlists/$id'
+    | '/shortlists/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SignInRoute: typeof SignInRoute
   SShareTokenRoute: typeof SShareTokenRoute
+  ShortlistsIdRoute: typeof ShortlistsIdRoute
+  ShortlistsIndexRoute: typeof ShortlistsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +109,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SShareTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shortlists/': {
+      id: '/shortlists/'
+      path: '/shortlists'
+      fullPath: '/shortlists/'
+      preLoaderRoute: typeof ShortlistsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shortlists/$id': {
+      id: '/shortlists/$id'
+      path: '/shortlists/$id'
+      fullPath: '/shortlists/$id'
+      preLoaderRoute: typeof ShortlistsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +130,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SignInRoute: SignInRoute,
   SShareTokenRoute: SShareTokenRoute,
+  ShortlistsIdRoute: ShortlistsIdRoute,
+  ShortlistsIndexRoute: ShortlistsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
