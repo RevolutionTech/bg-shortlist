@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GAME_TYPE_LABELS, STATUS_LABELS } from "@/filters/criteria";
+import { tagLabel } from "@/filters/tags";
 import type { FilterOptions } from "@/lib/queries";
 import {
   ChoiceField,
@@ -798,7 +799,7 @@ export function TagsForm({ initial, context, onChange }: FormProps<"tags">) {
   const [matchType, setMatchType] = useState(initial?.match.type ?? "hasAnyOf");
   const [values, setValues] = useState<string[]>(initial?.match.values ?? []);
   const items = useMemo(
-    () => (context.options?.tags ?? []).map((name) => ({ id: name, label: name })),
+    () => (context.options?.tags ?? []).map((name) => ({ id: name, label: tagLabel(name) })),
     [context.options],
   );
   useReportCriterion<CriterionNode>(

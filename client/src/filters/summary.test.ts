@@ -278,6 +278,21 @@ describe("text of a criterion", () => {
   });
 });
 
+describe("text of a tags criterion", () => {
+  it("shows hyphens in tag names as spaces", () => {
+    const tags: CriterionNode = {
+      kind: "criterion",
+      not: false,
+      criterion: "tags",
+      match: { type: "hasAnyOf", values: ["Two-Player", "Co-op"] },
+    };
+    expect(describeCriterion(tags, names)).toBe("Tag: Two Player or Co op");
+    expect(
+      describeCriterion({ ...tags, match: { type: "hasNone", values: ["Two-Player"] } }, names),
+    ).toBe("No tag: Two Player");
+  });
+});
+
 describe("chips", () => {
   it("shows an empty chip for each chosen criterion that the filter does not have", () => {
     const chips = buildChips(group("and", []), ["collectionStatus", "playingTime"]);

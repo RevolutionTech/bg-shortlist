@@ -407,6 +407,28 @@ describe("families", () => {
   });
 });
 
+describe("tags", () => {
+  const tags = ["Two-Player-Only", "Solo"];
+
+  it("shows hyphens as spaces, finds tags by the spaced text, and keeps the raw tag in the filter", async () => {
+    const server = startServer({ options: { tags } });
+    await openCriterionSheet("Tags");
+
+    expect(await screen.findByRole("checkbox", { name: "Two Player Only" })).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search tags" }), "two player");
+    expect(screen.queryByRole("checkbox", { name: "Solo" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Two Player Only" }));
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "tags",
+        match: { type: "hasAnyOf", values: ["Two-Player-Only"] },
+      }),
+    );
+  });
+});
+
 describe("only values with results", () => {
   const mechanics = [
     { id: 1, name: "Dice Rolling" },
