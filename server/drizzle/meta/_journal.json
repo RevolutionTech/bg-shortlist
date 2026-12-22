@@ -64,6 +64,20 @@
       "when": 1797837551409,
       "tag": "0008_participant_sort_values_and_preferred_color",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797910717355,
+      "tag": "0009_saved_filter_favourite",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797910720180,
+      "tag": "0010_favourite_keeps_updated_at",
+      "breakpoints": true
     }
   ]
 }

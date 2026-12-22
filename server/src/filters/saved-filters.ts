@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { postgresErrorOf, UNIQUE_VIOLATION } from "../db/postgres-error";
 import type { Transaction } from "../db/roles";
 import { filterReferences, savedFilters } from "../db/schema";
@@ -21,6 +21,7 @@ export type SavedFilterSummary = {
   createdAt: Date;
   updatedAt: Date;
   definitionUpdatedAt: Date;
+  isFavourite: boolean;
 };
 export type SavedFilter = SavedFilterSummary & { definition: FilterDefinition };
 
@@ -35,6 +36,7 @@ const summaryColumns = {
   createdAt: savedFilters.createdAt,
   updatedAt: savedFilters.updatedAt,
   definitionUpdatedAt: savedFilters.definitionUpdatedAt,
+  isFavourite: savedFilters.isFavourite,
 };
 const fullColumns = { ...summaryColumns, definition: savedFilters.definition };
 
@@ -113,7 +115,10 @@ async function replaceReferences(
 }
 
 export async function listSavedFilters(transaction: Transaction): Promise<SavedFilterSummary[]> {
-  return transaction.select(summaryColumns).from(savedFilters).orderBy(asc(savedFilters.name));
+  return transaction
+    .select(summaryColumns)
+    .from(savedFilters)
+    .orderBy(desc(savedFilters.isFavourite), asc(savedFilters.name), asc(savedFilters.id));
 }
 
 export async function getSavedFilter(transaction: Transaction, id: string) {
@@ -162,6 +167,19 @@ export async function updateSavedFilter(
   return asSavedFilter(row);
 }
 
+export async function setSavedFilterFavourite(
+  transaction: Transaction,
+  id: string,
+  isFavourite: boolean,
+) {
+  const [row] = await transaction
+    .update(savedFilters)
+    .set({ isFavourite })
+    .where(eq(savedFilters.id, id))
+    .returning(fullColumns);
+  return row ? asSavedFilter(row) : null;
+}
+
 function copyName(name: string, takenNames: Set<string>) {
   const normalize = (text: string) => text.trim().toLowerCase();
   for (let copyNumber = 1; ; copyNumber += 1) {
@@ -192,7 +210,7 @@ export async function findUsages(transaction: Transaction, id: string): Promise<
     .from(filterReferences)
     .innerJoin(savedFilters, eq(savedFilters.id, filterReferences.filterId))
     .where(eq(filterReferences.referencedFilterId, id))
-    .orderBy(asc(savedFilters.name));
+    .orderBy(desc(savedFilters.isFavourite), asc(savedFilters.name), asc(savedFilters.id));
 
   // Past shortlists keep their own copy of the filter, so they do not count.
   const shortlists = await transaction.execute<{

@@ -1,0 +1,1 @@
+ALTER TABLE "bg_shortlist"."saved_filters" ADD COLUMN "is_favourite" boolean DEFAULT false NOT NULL;

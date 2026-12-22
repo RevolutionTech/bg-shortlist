@@ -70,6 +70,7 @@ export const savedFilters = bgShortlist
       definitionUpdatedAt: timestamp("definition_updated_at", { withTimezone: true })
         .notNull()
         .defaultNow(),
+      isFavourite: boolean("is_favourite").notNull().default(false),
     },
     (table) => [
       uniqueIndex("saved_filters_name_unique").on(sql`lower(btrim(${table.name}))`),

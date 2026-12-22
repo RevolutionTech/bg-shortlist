@@ -15,6 +15,7 @@ import {
   getSavedFilter,
   listSavedFilters,
   NameTakenError,
+  setSavedFilterFavourite,
   updateSavedFilter,
 } from "./saved-filters";
 
@@ -33,6 +34,7 @@ const updateBodySchema = z
   .refine((body) => body.name !== undefined || body.definition !== undefined, {
     message: "Send a name, a definition, or both.",
   });
+const favouriteBodySchema = z.object({ favourite: z.boolean() });
 const idParamSchema = z.object({ id: z.uuid() });
 
 const NOT_FOUND = { error: "not_found" as const };
@@ -85,6 +87,14 @@ export function createFilterRoutes({ db, verifyAccessToken }: FilterRoutesDepend
         if (error instanceof FilterRefusal) return c.json(error.body, error.status);
         throw error;
       }
+    })
+    .put("/:id/favourite", uuidParam(idParamSchema), jsonBody(favouriteBodySchema), async (c) => {
+      const { id } = c.req.valid("param");
+      const { favourite } = c.req.valid("json");
+      const filter = await asOrganizer(db, c.get("organizerClaims"), (tx) =>
+        setSavedFilterFavourite(tx, id, favourite),
+      );
+      return filter ? c.json(filter, 200) : c.json(NOT_FOUND, 404);
     })
     .post("/:id/duplicate", uuidParam(idParamSchema), async (c) => {
       const { id } = c.req.valid("param");
