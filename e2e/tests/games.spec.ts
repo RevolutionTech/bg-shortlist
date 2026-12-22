@@ -175,6 +175,7 @@ test("the play count sheet with every subfilter does not scroll sideways", async
   await page.getByRole("checkbox", { name: "At some locations" }).click();
   await page.getByRole("checkbox", { name: "On some dates" }).click();
   await page.getByRole("checkbox", { name: "With some players" }).click();
+  await page.getByRole("radio", { name: "Between dates" }).click();
   await page.getByLabel("From date").fill("2023-01-01");
   await page.getByLabel("To date").fill("2023-12-31");
 
