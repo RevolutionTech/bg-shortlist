@@ -121,3 +121,33 @@ test("the page does not scroll sideways", async ({ page }) => {
   expect(widths.page).toBeLessThanOrEqual(widths.window);
   expect(widths.editor).toBeLessThanOrEqual(widths.editorBox ?? 0);
 });
+
+test("the play count sheet with every subfilter does not scroll sideways", async ({ page }) => {
+  await readGameCount(page);
+  const editor = await openFilterEditor(page);
+  await editor.getByRole("button", { name: "Add to Main group" }).click();
+  await page.getByRole("menuitem", { name: "Add criterion" }).click();
+  await page.getByRole("button", { name: "Play count", exact: true }).click();
+
+  await page.getByRole("radio", { name: "Played at least once" }).click();
+  await page.getByRole("checkbox", { name: "At some locations" }).click();
+  await page.getByRole("checkbox", { name: "On some dates" }).click();
+  await page.getByRole("checkbox", { name: "With some players" }).click();
+  await page.getByLabel("From date").fill("2023-01-01");
+  await page.getByLabel("To date").fill("2023-12-31");
+
+  const widths = await page.evaluate(() => {
+    const sheet = [...document.querySelectorAll("[role=dialog]")].at(-1);
+    return {
+      page: document.documentElement.scrollWidth,
+      window: window.innerWidth,
+      sheet: sheet?.scrollWidth,
+      sheetBox: sheet?.clientWidth,
+    };
+  });
+  expect(widths.page).toBeLessThanOrEqual(widths.window);
+  expect(widths.sheet).toBeLessThanOrEqual(widths.sheetBox ?? 0);
+
+  await page.getByLabel("Players", { exact: true }).fill("4");
+  await expect(page.getByRole("button", { name: "Confirm" })).toBeDisabled();
+});

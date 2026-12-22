@@ -4,8 +4,9 @@ import {
   type CriterionNode,
   type FilterDefinition,
 } from "@bg-shortlist/server/filters/definition";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GAME_TYPE_LABELS, STATUS_LABELS } from "@/filters/criteria";
 import type { FilterOptions } from "@/lib/queries";
@@ -470,46 +471,181 @@ function PlayCountFields({
   );
 }
 
-export function PlayCountForm({ initial, onChange }: FormProps<"playCount">) {
+type PlayCountNode = Extract<CriterionNode, { criterion: "playCount" }>;
+type PlayedOnRange = NonNullable<PlayCountNode["playedOn"]>;
+type PlayersMatch = NonNullable<PlayCountNode["players"]>;
+
+/** One optional part of "Only count plays…". The part reports null while it is not valid. */
+function OptionalPart({
+  label,
+  isOn,
+  onToggle,
+  children,
+}: {
+  label: string;
+  isOn: boolean;
+  onToggle: (isOn: boolean) => void;
+  children: ReactNode;
+}) {
+  const id = useId();
   return (
-    <FormSection>
-      <PlayCountFields
-        initial={initial?.match}
-        onChange={(match) =>
-          onChange(
-            match && {
-              kind: "criterion",
-              not: isNegated(initial),
-              criterion: "playCount",
-              match,
-            },
-          )
-        }
-      />
-    </FormSection>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={id}
+          checked={isOn}
+          onCheckedChange={(checked) => onToggle(checked === true)}
+        />
+        <Label htmlFor={id}>{label}</Label>
+      </div>
+      {isOn && <div className="flex flex-col gap-3 pl-6">{children}</div>}
+    </div>
   );
 }
 
-export function PlayCountAtLocationForm({
+function PlayLocationFields({
   initial,
-  context,
+  options,
   onChange,
-}: FormProps<"playCountAtLocation">) {
-  const [location, setLocation] = useState(initial?.location ?? "");
-  const [match, setMatch] = useState<PlayCountMatch | null>(initial?.match ?? null);
-  const locationId = useId();
-  const locations = context.options?.playLocations ?? [];
-  // A location that the server no longer lists stays a choice, so an old filter can still be edited.
-  const choices = location && !locations.includes(location) ? [location, ...locations] : locations;
+}: {
+  initial: string[];
+  options: FilterOptions | undefined;
+  onChange: (values: string[] | null) => void;
+}) {
+  const [values, setValues] = useState(initial);
+  const items = useMemo(() => {
+    const names = options?.playLocations ?? [];
+    // A location that the server no longer lists stays a choice, so an old filter can be edited.
+    const kept = initial.filter((name) => !names.includes(name));
+    return [...kept, ...names].map((name) => ({ id: name, label: name }));
+  }, [options, initial]);
+  useReportCriterion(values.length > 0 ? values : null, onChange);
+  return <ValuePicker noun="play locations" items={items} selected={values} onChange={setValues} />;
+}
 
+function PlayedOnFields({
+  initial,
+  onChange,
+}: {
+  initial: PlayedOnRange | undefined;
+  onChange: (range: PlayedOnRange | null) => void;
+}) {
+  const [from, setFrom] = useState(initial?.from ?? "");
+  const [to, setTo] = useState(initial?.to ?? "");
+  const fromId = useId();
+  const toId = useId();
+  const isBackwards = from !== "" && to !== "" && from > to;
+  const problem = isBackwards
+    ? "“From” must not be after “to”."
+    : from === "" && to === ""
+      ? "Choose a “from” date, a “to” date, or both."
+      : null;
+  useReportCriterion<PlayedOnRange>(
+    problem ? null : { ...(from && { from }), ...(to && { to }) },
+    onChange,
+  );
+  return (
+    <>
+      <div className="flex flex-wrap gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Label htmlFor={fromId}>From date</Label>
+          <Input id={fromId} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Label htmlFor={toId}>To date</Label>
+          <Input id={toId} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+      </div>
+      {problem && <p className="text-sm text-destructive">{problem}</p>}
+    </>
+  );
+}
+
+function PlayersFields({
+  initial,
+  onChange,
+}: {
+  initial: PlayersMatch | undefined;
+  onChange: (match: PlayersMatch | null) => void;
+}) {
+  const [matchType, setMatchType] = useState<PlayersMatch["type"]>(initial?.type ?? "equals");
+  const [players, setPlayers] = useState(
+    initial && "players" in initial ? textOf(initial.players) : "",
+  );
+  const [from, setFrom] = useState(initial?.type === "between" ? textOf(initial.from) : "");
+  const [to, setTo] = useState(initial?.type === "between" ? textOf(initial.to) : "");
+
+  const playersProblem = numberProblem(players, 1);
+  const fromProblem = numberProblem(from, 1);
+  const toProblem = numberProblem(to, 1) ?? rangeProblem(from, to);
+  const playersValue = parseWholeNumber(players);
+  const fromValue = parseWholeNumber(from);
+  const toValue = parseWholeNumber(to);
+
+  let match: PlayersMatch | null = null;
+  if (matchType === "between") {
+    if (fromValue !== null && toValue !== null && !fromProblem && !toProblem) {
+      match = { type: "between", from: fromValue, to: toValue };
+    }
+  } else if (playersValue !== null && !playersProblem) {
+    match = { type: matchType, players: playersValue };
+  }
+  useReportCriterion<PlayersMatch>(match, onChange);
+
+  return (
+    <>
+      <ChoiceField
+        legend="Players in the play"
+        value={matchType}
+        onChange={setMatchType}
+        choices={[
+          { value: "equals", label: "Exactly" },
+          { value: "atLeast", label: "At least" },
+          { value: "atMost", label: "At most" },
+          { value: "between", label: "Between" },
+        ]}
+      />
+      {matchType === "between" ? (
+        <div className="flex gap-3">
+          <NumberField label="From players" value={from} onChange={setFrom} problem={fromProblem} />
+          <NumberField label="To players" value={to} onChange={setTo} problem={toProblem} />
+        </div>
+      ) : (
+        <NumberField
+          label="Players"
+          value={players}
+          onChange={setPlayers}
+          problem={playersProblem}
+        />
+      )}
+    </>
+  );
+}
+
+export function PlayCountForm({ initial, context, onChange }: FormProps<"playCount">) {
+  const [match, setMatch] = useState<PlayCountMatch | null>(initial?.match ?? null);
+  const [locationIsOn, setLocationIsOn] = useState(initial?.location !== undefined);
+  const [location, setLocation] = useState<string[] | null>(initial?.location?.values ?? null);
+  const [playedOnIsOn, setPlayedOnIsOn] = useState(initial?.playedOn !== undefined);
+  const [playedOn, setPlayedOn] = useState<PlayedOnRange | null>(initial?.playedOn ?? null);
+  const [playersIsOn, setPlayersIsOn] = useState(initial?.players !== undefined);
+  const [players, setPlayers] = useState<PlayersMatch | null>(initial?.players ?? null);
+
+  const isValid =
+    match !== null &&
+    (!locationIsOn || location !== null) &&
+    (!playedOnIsOn || playedOn !== null) &&
+    (!playersIsOn || players !== null);
   useReportCriterion<CriterionNode>(
-    match && location
+    isValid
       ? {
           kind: "criterion",
           not: isNegated(initial),
-          criterion: "playCountAtLocation",
-          location,
+          criterion: "playCount",
           match,
+          ...(locationIsOn && location && { location: { type: "isOneOf", values: location } }),
+          ...(playedOnIsOn && playedOn && { playedOn }),
+          ...(playersIsOn && players && { players }),
         }
       : null,
     onChange,
@@ -517,23 +653,23 @@ export function PlayCountAtLocationForm({
 
   return (
     <FormSection>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={locationId}>Location</Label>
-        <select
-          id={locationId}
-          value={location}
-          onChange={(event) => setLocation(event.target.value)}
-          className="h-8 rounded-lg border border-input bg-transparent px-2 text-base md:text-sm"
-        >
-          <option value="">Choose a location</option>
-          {choices.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </div>
       <PlayCountFields initial={initial?.match} onChange={setMatch} />
+      <fieldset className="flex flex-col gap-4 border-t pt-4">
+        <legend className="mb-1 text-sm font-medium">Only count plays…</legend>
+        <OptionalPart label="At some locations" isOn={locationIsOn} onToggle={setLocationIsOn}>
+          <PlayLocationFields
+            initial={initial?.location?.values ?? []}
+            options={context.options}
+            onChange={setLocation}
+          />
+        </OptionalPart>
+        <OptionalPart label="On some dates" isOn={playedOnIsOn} onToggle={setPlayedOnIsOn}>
+          <PlayedOnFields initial={initial?.playedOn} onChange={setPlayedOn} />
+        </OptionalPart>
+        <OptionalPart label="With some players" isOn={playersIsOn} onToggle={setPlayersIsOn}>
+          <PlayersFields initial={initial?.players} onChange={setPlayers} />
+        </OptionalPart>
+      </fieldset>
     </FormSection>
   );
 }

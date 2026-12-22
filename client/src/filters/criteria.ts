@@ -16,7 +16,6 @@ export const CRITERIA: CriterionInfo[] = [
   { name: "playingTime", label: "Playing time" },
   { name: "inventoryLocation", label: "Inventory location" },
   { name: "playCount", label: "Play count" },
-  { name: "playCountAtLocation", label: "Play count at a location" },
   { name: "officialPlayerCount", label: "Official player count" },
   { name: "recommendedPlayerCount", label: "Recommended player count" },
   { name: "bestPlayerCount", label: "Best player count" },

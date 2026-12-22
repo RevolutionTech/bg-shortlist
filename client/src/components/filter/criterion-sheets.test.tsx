@@ -161,34 +161,149 @@ describe("playing time", () => {
   });
 });
 
-describe("play count at a location", () => {
-  it("needs a location and then sends the location with the count", async () => {
+describe("play count", () => {
+  it("sends only the count when no subfilter is on", async () => {
     const server = startServer({ options: { playLocations: ["Cafe", "Home"] } });
-    await openCriterionSheet("Play count at a location");
+    await openCriterionSheet("Play count");
     await userEvent.type(await screen.findByLabelText("Plays"), "3");
-    expect(confirm()).toBeDisabled();
 
-    await userEvent.selectOptions(screen.getByLabelText("Location"), "Home");
     await userEvent.click(confirm());
 
     await waitFor(() =>
-      expect(lastCriterionSent(server)).toMatchObject({
-        criterion: "playCountAtLocation",
-        location: "Home",
+      expect(lastCriterionSent(server)).toEqual({
+        kind: "criterion",
+        not: false,
+        criterion: "playCount",
         match: { type: "atLeast", count: 3 },
       }),
     );
   });
 
   it("needs no number for Never played", async () => {
-    startServer({ options: { playLocations: ["Cafe"] } });
-    await openCriterionSheet("Play count at a location");
-    await userEvent.selectOptions(await screen.findByLabelText("Location"), "Cafe");
+    startServer();
+    await openCriterionSheet("Play count");
 
-    await userEvent.click(screen.getByRole("radio", { name: "Never played" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Never played" }));
 
     expect(screen.queryByLabelText("Plays")).not.toBeInTheDocument();
     expect(confirm()).toBeEnabled();
+  });
+
+  it("sends the locations that the person picked", async () => {
+    const server = startServer({ options: { playLocations: ["Cafe", "Home"] } });
+    await openCriterionSheet("Play count");
+    await userEvent.type(await screen.findByLabelText("Plays"), "1");
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "At some locations" }));
+    expect(confirm()).toBeDisabled();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Home" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Cafe" }));
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "playCount",
+        match: { type: "atLeast", count: 1 },
+        location: { type: "isOneOf", values: ["Home", "Cafe"] },
+      }),
+    );
+  });
+
+  it("sends the dates, and accepts a date range with one end", async () => {
+    const server = startServer();
+    await openCriterionSheet("Play count");
+    await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "On some dates" }));
+    expect(confirm()).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("From date"), "2025-01-01");
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "playCount",
+        playedOn: { from: "2025-01-01" },
+      }),
+    );
+    expect(lastCriterionSent(server)).not.toHaveProperty("playedOn.to");
+  });
+
+  it("explains a date range that goes backwards, and keeps Confirm disabled", async () => {
+    startServer();
+    await openCriterionSheet("Play count");
+    await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "On some dates" }));
+
+    await userEvent.type(screen.getByLabelText("From date"), "2025-03-01");
+    await userEvent.type(screen.getByLabelText("To date"), "2025-02-01");
+
+    expect(screen.getByText("“From” must not be after “to”.")).toBeInTheDocument();
+    expect(confirm()).toBeDisabled();
+
+    await userEvent.clear(screen.getByLabelText("To date"));
+    await userEvent.type(screen.getByLabelText("To date"), "2025-04-01");
+
+    expect(confirm()).toBeEnabled();
+  });
+
+  it("sends the number of players", async () => {
+    const server = startServer();
+    await openCriterionSheet("Play count");
+    await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "With some players" }));
+    expect(confirm()).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Players"), "4");
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "playCount",
+        players: { type: "equals", players: 4 },
+      }),
+    );
+  });
+
+  it("sends a range of players", async () => {
+    const server = startServer();
+    await openCriterionSheet("Play count");
+    await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "With some players" }));
+
+    const playersGroup = screen.getByRole("group", { name: "Players in the play" });
+    await userEvent.click(within(playersGroup).getByRole("radio", { name: "Between" }));
+    await userEvent.type(screen.getByLabelText("From players"), "3");
+    await userEvent.type(screen.getByLabelText("To players"), "2");
+    expect(confirm()).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText("To players"));
+    await userEvent.type(screen.getByLabelText("To players"), "5");
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        players: { type: "between", from: 3, to: 5 },
+      }),
+    );
+  });
+
+  it("drops a subfilter when the person turns it off", async () => {
+    const server = startServer();
+    await openCriterionSheet("Play count");
+    await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "With some players" }));
+    await userEvent.type(screen.getByLabelText("Players"), "4");
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "With some players" }));
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toEqual({
+        kind: "criterion",
+        not: false,
+        criterion: "playCount",
+        match: { type: "played" },
+      }),
+    );
   });
 });
 

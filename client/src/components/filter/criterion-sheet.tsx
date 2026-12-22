@@ -26,7 +26,6 @@ import {
   InventoryLocationForm,
   MechanicForm,
   OfficialPlayerCountForm,
-  PlayCountAtLocationForm,
   PlayCountForm,
   PlayingTimeForm,
   RecommendedPlayerCountForm,
@@ -69,8 +68,6 @@ function CriterionForm({ criterion, initial, context, onChange }: FormProps) {
       return <InventoryLocationForm {...shared} initial={initial as never} />;
     case "playCount":
       return <PlayCountForm {...shared} initial={initial as never} />;
-    case "playCountAtLocation":
-      return <PlayCountAtLocationForm {...shared} initial={initial as never} />;
     case "officialPlayerCount":
       return <OfficialPlayerCountForm {...shared} initial={initial as never} />;
     case "recommendedPlayerCount":
