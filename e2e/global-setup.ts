@@ -8,4 +8,8 @@ export default function prepareE2eDatabase() {
     env: { ...process.env, DATABASE_URL: e2eDatabaseUrl, E2E_DATABASE_URL: "" },
     stdio: "inherit",
   });
+  // Sign-in needs the organizer in local Supabase Auth. The script does nothing when it exists.
+  execFileSync("pnpm", ["--filter", "@bg-shortlist/server", "organizer:create-test"], {
+    stdio: "inherit",
+  });
 }

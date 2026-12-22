@@ -20,7 +20,11 @@ insert into bgg.game_names (bgg_id, name) values
   (9209, 'Ticket to Ride'),
   (30549, 'Pandemic'),
   (230802, 'Azul'),
-  (266192, 'Wingspan');
+  (266192, 'Wingspan'),
+  -- Alternate names, for search.
+  (13, 'Die Siedler von Catan'),
+  (13, 'The Settlers of Catan'),
+  (230802, 'Azul: Collector''s Edition');
 
 insert into bgg.collection_items (collection_item_id, username, bgg_id, own) values
   (1, 'LucasConnors', 13, true),
@@ -125,6 +129,9 @@ insert into bgg.games (
   (900903, 'Venue In Cafe Convention And Library', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
   (900904, 'Venue In No Collection', 2010, 2, 4, 30, 60, null, null, 'base_game', null);
 
+insert into bgg.game_names (bgg_id, name)
+select bgg_id, name from bgg.games where bgg_id >= 900001;
+
 insert into bgg.mechanics (id, name) values
   (9001, 'Test Mechanic Dice'),
   (9002, 'Test Mechanic Cards'),
@@ -137,8 +144,8 @@ insert into bgg.game_mechanics (bgg_id, mechanic_id) values
   (900305, 9003);
 
 insert into bgg.families (id, name) values
-  (9101, 'Test Family Alpha'),
-  (9102, 'Test Family Beta'),
+  (9101, 'Test Series: Alpha'),
+  (9102, 'Test Series: Beta'),
   (9103, 'Test Family Gamma');
 
 insert into bgg.game_families (bgg_id, family_id) values

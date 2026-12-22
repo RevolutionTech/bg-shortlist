@@ -66,6 +66,11 @@ export async function generatePerfData(sql: postgres.Sql, seed = 20260101) {
     };
   });
   await insertInBatches(sql, "bgg.games", games);
+  await insertInBatches(
+    sql,
+    "bgg.game_names",
+    games.map((game) => ({ bgg_id: game.bgg_id as number, name: game.name as string })),
+  );
 
   const mechanics = Array.from({ length: MECHANIC_COUNT }, (_, index) => ({
     id: index + 1,

@@ -128,6 +128,11 @@ const criterionNode = z.discriminatedUnion("criterion", [
 
 export type CriterionNode = z.infer<typeof criterionNode>;
 export type CriterionName = CriterionNode["criterion"];
+
+/** Every criterion name, in the order of the criteria table. */
+export const CRITERION_NAMES: readonly CriterionName[] = criterionNode.options.map(
+  (option) => option.shape.criterion.value,
+);
 export type CollectionStatus = (typeof COLLECTION_STATUSES)[number];
 
 export type SavedFilterReferenceNode = { kind: "savedFilter"; filterId: string; not: boolean };

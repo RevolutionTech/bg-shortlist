@@ -43,6 +43,13 @@
       "when": 1797822860455,
       "tag": "0005_organizer_can_read_shortlist_phase",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797824658209,
+      "tag": "0006_chips_default",
+      "breakpoints": true
     }
   ]
 }

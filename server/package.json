@@ -5,6 +5,14 @@
   "exports": {
     ".": {
       "types": "./src/app.ts"
+    },
+    "./filters/definition": {
+      "types": "./src/filters/definition.ts",
+      "default": "./src/filters/definition.ts"
+    },
+    "./games/sorts": {
+      "types": "./src/games/sorts.ts",
+      "default": "./src/games/sorts.ts"
     }
   },
   "scripts": {

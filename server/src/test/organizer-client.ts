@@ -74,6 +74,7 @@ export function createOrganizerClient(context: TestContext) {
     get: (path: string) => send(path, "GET"),
     post: (path: string, body?: unknown) => send(path, "POST", body),
     patch: (path: string, body?: unknown) => send(path, "PATCH", body),
+    put: (path: string, body?: unknown) => send(path, "PUT", body),
     delete: (path: string) => send(path, "DELETE"),
     readJson,
     matchingIds,

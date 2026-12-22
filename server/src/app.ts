@@ -3,8 +3,10 @@ import { Hono } from "hono";
 import type { AccessTokenVerifier } from "./auth/access-token";
 import { createOrganizerOnly } from "./auth/organizer-only";
 import type { Database } from "./db/client";
+import { createFilterOptionsRoutes } from "./filter-options/routes";
 import { createFilterRoutes } from "./filters/routes";
 import { createGamesRoutes } from "./games/routes";
+import { createSettingsRoutes } from "./settings/routes";
 import { createParticipantRoutes } from "./shortlists/participant-routes";
 
 export type AppDependencies = {
@@ -32,6 +34,8 @@ export function createApp({ db, verifyAccessToken }: AppDependencies) {
     })
     .route("/games", createGamesRoutes({ db, verifyAccessToken }))
     .route("/filters", createFilterRoutes({ db, verifyAccessToken }))
+    .route("/filter-options", createFilterOptionsRoutes({ db, verifyAccessToken }))
+    .route("/settings", createSettingsRoutes({ db, verifyAccessToken }))
     .route("/shortlists", createParticipantRoutes({ db }));
 }
 

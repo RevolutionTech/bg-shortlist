@@ -1,0 +1,642 @@
+{
+  "id": "2cef1183-28c8-48b6-9955-383cd14fc6d9",
+  "prevId": "e7ed8c6b-b963-4d6f-9a01-bc8a4761727b",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "bg_shortlist.filter_references": {
+      "name": "filter_references",
+      "schema": "bg_shortlist",
+      "columns": {
+        "filter_id": {
+          "name": "filter_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "referenced_filter_id": {
+          "name": "referenced_filter_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "filter_references_filter_id_saved_filters_id_fk": {
+          "name": "filter_references_filter_id_saved_filters_id_fk",
+          "tableFrom": "filter_references",
+          "tableTo": "saved_filters",
+          "schemaTo": "bg_shortlist",
+          "columnsFrom": [
+            "filter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "filter_references_referenced_filter_id_saved_filters_id_fk": {
+          "name": "filter_references_referenced_filter_id_saved_filters_id_fk",
+          "tableFrom": "filter_references",
+          "tableTo": "saved_filters",
+          "schemaTo": "bg_shortlist",
+          "columnsFrom": [
+            "referenced_filter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "filter_references_filter_id_referenced_filter_id_pk": {
+          "name": "filter_references_filter_id_referenced_filter_id_pk",
+          "columns": [
+            "filter_id",
+            "referenced_filter_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "filter_references_all_authenticated": {
+          "name": "filter_references_all_authenticated",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "bg_shortlist.interests": {
+      "name": "interests",
+      "schema": "bg_shortlist",
+      "columns": {
+        "participant_id": {
+          "name": "participant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bgg_id": {
+          "name": "bgg_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "interests_participant_id_participants_id_fk": {
+          "name": "interests_participant_id_participants_id_fk",
+          "tableFrom": "interests",
+          "tableTo": "participants",
+          "schemaTo": "bg_shortlist",
+          "columnsFrom": [
+            "participant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "interests_participant_id_bgg_id_pk": {
+          "name": "interests_participant_id_bgg_id_pk",
+          "columns": [
+            "participant_id",
+            "bgg_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "interests_all_authenticated": {
+          "name": "interests_all_authenticated",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "bg_shortlist.participants": {
+      "name": "participants",
+      "schema": "bg_shortlist",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "shortlist_id": {
+          "name": "shortlist_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_token": {
+          "name": "device_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "participants_shortlist_id_shortlists_id_fk": {
+          "name": "participants_shortlist_id_shortlists_id_fk",
+          "tableFrom": "participants",
+          "tableTo": "shortlists",
+          "schemaTo": "bg_shortlist",
+          "columnsFrom": [
+            "shortlist_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "participants_shortlist_device_unique": {
+          "name": "participants_shortlist_device_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "shortlist_id",
+            "device_token"
+          ]
+        }
+      },
+      "policies": {
+        "participants_all_authenticated": {
+          "name": "participants_all_authenticated",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "participants_name_trimmed_1_to_40": {
+          "name": "participants_name_trimmed_1_to_40",
+          "value": "\"bg_shortlist\".\"participants\".\"name\" = btrim(\"bg_shortlist\".\"participants\".\"name\") and char_length(\"bg_shortlist\".\"participants\".\"name\") between 1 and 40"
+        },
+        "participants_color_in_palette": {
+          "name": "participants_color_in_palette",
+          "value": "\"bg_shortlist\".\"participants\".\"color\" in ('red', 'orange', 'amber', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'violet', 'pink', 'brown')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "bg_shortlist.saved_filters": {
+      "name": "saved_filters",
+      "schema": "bg_shortlist",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "definition": {
+          "name": "definition",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "definition_updated_at": {
+          "name": "definition_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "saved_filters_name_unique": {
+          "name": "saved_filters_name_unique",
+          "columns": [
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "saved_filters_all_authenticated": {
+          "name": "saved_filters_all_authenticated",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "saved_filters_name_1_to_100": {
+          "name": "saved_filters_name_1_to_100",
+          "value": "char_length(btrim(\"bg_shortlist\".\"saved_filters\".\"name\")) between 1 and 100"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "bg_shortlist.settings": {
+      "name": "settings",
+      "schema": "bg_shortlist",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "sufficient_votes": {
+          "name": "sufficient_votes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "chip_criteria": {
+          "name": "chip_criteria",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[\"collectionStatus\",\"recommendedPlayerCount\",\"playingTime\"]'::jsonb"
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'America/Los_Angeles'"
+        },
+        "bgg_username": {
+          "name": "bgg_username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'LucasConnors'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "settings_all_authenticated": {
+          "name": "settings_all_authenticated",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "settings_single_row": {
+          "name": "settings_single_row",
+          "value": "\"bg_shortlist\".\"settings\".\"id\""
+        },
+        "settings_sufficient_votes_positive": {
+          "name": "settings_sufficient_votes_positive",
+          "value": "\"bg_shortlist\".\"settings\".\"sufficient_votes\" >= 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "bg_shortlist.shortlist_games": {
+      "name": "shortlist_games",
+      "schema": "bg_shortlist",
+      "columns": {
+        "shortlist_id": {
+          "name": "shortlist_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bgg_id": {
+          "name": "bgg_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "game_source",
+          "typeSchema": "bg_shortlist",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_at": {
+          "name": "changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "shortlist_games_shortlist_id_shortlists_id_fk": {
+          "name": "shortlist_games_shortlist_id_shortlists_id_fk",
+          "tableFrom": "shortlist_games",
+          "tableTo": "shortlists",
+          "schemaTo": "bg_shortlist",
+          "columnsFrom": [
+            "shortlist_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "shortlist_games_shortlist_id_bgg_id_pk": {
+          "name": "shortlist_games_shortlist_id_bgg_id_pk",
+          "columns": [
+            "shortlist_id",
+            "bgg_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "shortlist_games_all_authenticated": {
+          "name": "shortlist_games_all_authenticated",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "bg_shortlist.shortlists": {
+      "name": "shortlists",
+      "schema": "bg_shortlist",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "share_token": {
+          "name": "share_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "replace(gen_random_uuid()::text, '-', '')"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "shortlist_status",
+          "typeSchema": "bg_shortlist",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "source_filter_id": {
+          "name": "source_filter_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filter_definition": {
+          "name": "filter_definition",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filter_applied_at": {
+          "name": "filter_applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "shortlists_source_filter_id_saved_filters_id_fk": {
+          "name": "shortlists_source_filter_id_saved_filters_id_fk",
+          "tableFrom": "shortlists",
+          "tableTo": "saved_filters",
+          "schemaTo": "bg_shortlist",
+          "columnsFrom": [
+            "source_filter_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "shortlists_share_token_unique": {
+          "name": "shortlists_share_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "share_token"
+          ]
+        }
+      },
+      "policies": {
+        "shortlists_all_authenticated": {
+          "name": "shortlists_all_authenticated",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "authenticated"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "shortlists_end_date_not_before_start_date": {
+          "name": "shortlists_end_date_not_before_start_date",
+          "value": "\"bg_shortlist\".\"shortlists\".\"end_date\" >= \"bg_shortlist\".\"shortlists\".\"start_date\""
+        }
+      },
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {
+    "bg_shortlist.game_source": {
+      "name": "game_source",
+      "schema": "bg_shortlist",
+      "values": [
+        "filter",
+        "organizer"
+      ]
+    },
+    "bg_shortlist.shortlist_status": {
+      "name": "shortlist_status",
+      "schema": "bg_shortlist",
+      "values": [
+        "draft",
+        "open"
+      ]
+    }
+  },
+  "schemas": {
+    "bg_shortlist": "bg_shortlist"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

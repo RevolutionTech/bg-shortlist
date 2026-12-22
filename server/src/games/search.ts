@@ -3,21 +3,7 @@ import type { Transaction } from "../db/roles";
 import { compileFilter } from "../filters/compile";
 import type { FilterDefinition } from "../filters/definition";
 import { expandSavedFilters } from "../filters/resolve-references";
-
-export const SORTS = [
-  "name",
-  "year",
-  "bggRank",
-  "bggRating",
-  "myRating",
-  "weight",
-  "playingTime",
-  "playCount",
-  "lastPlay",
-  "acquisitionDate",
-] as const;
-export type Sort = (typeof SORTS)[number];
-export type Direction = "asc" | "desc";
+import type { Direction, Sort } from "./sorts";
 
 export type GameSummary = {
   bggId: number;
@@ -60,18 +46,44 @@ async function readContext(transaction: Transaction) {
   return { bggUsername: settings.bgg_username, sufficientVotes: settings.sufficient_votes };
 }
 
-/** Reads the settings, expands saved filters and compiles the filter for the games query. */
+/**
+ * The search text goes through the same normalization as the generated column
+ * `bgg.game_names.name_normalized`, in SQL, so the two always agree. Normalization turns every
+ * character that is not a letter or digit into a space, so the text has no LIKE wildcard left.
+ * The escape is kept in case the normalization changes.
+ */
+function matchesSearchText(search: string): SQL {
+  const normalized = sql`btrim(regexp_replace(regexp_replace(lower(${search}::text), '[''‘’]', '', 'g'), '[^[:alnum:]]+', ' ', 'g'))`;
+  const pattern = sql`'%' || replace(replace(replace(${normalized}, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'`;
+  return sql`(${normalized} = '' or exists (
+    select 1 from bgg.game_names gn
+    where gn.bgg_id = g.bgg_id and gn.name_normalized like ${pattern}
+  ))`;
+}
+
+/**
+ * Reads the settings, expands saved filters and compiles the filter and the search text for the
+ * games query. A game matches the search when any of its names contains the text.
+ */
 export async function compileWhereFor(
   transaction: Transaction,
   filter: FilterDefinition | undefined,
+  search?: string,
 ) {
   const context = await readContext(transaction);
   const expandedRoot = filter ? await expandSavedFilters(transaction, filter) : undefined;
-  return { context, where: compileFilter(expandedRoot, context) };
+  const filterWhere = compileFilter(expandedRoot, context);
+  const where =
+    search === undefined ? filterWhere : sql`(${filterWhere}) and ${matchesSearchText(search)}`;
+  return { context, where };
 }
 
-export async function countGames(transaction: Transaction, filter: FilterDefinition | undefined) {
-  const { where } = await compileWhereFor(transaction, filter);
+export async function countGames(
+  transaction: Transaction,
+  filter: FilterDefinition | undefined,
+  search?: string,
+) {
+  const { where } = await compileWhereFor(transaction, filter, search);
   const [row] = await transaction.execute<{ total: number }>(countQuery(where));
   return row?.total ?? 0;
 }
@@ -109,6 +121,7 @@ export function countQuery(where: SQL) {
 
 export type SearchOptions = {
   filter?: FilterDefinition | undefined;
+  search?: string | undefined;
   sort: Sort;
   direction: Direction;
   limit: number;
@@ -116,7 +129,7 @@ export type SearchOptions = {
 };
 
 export async function searchGames(transaction: Transaction, options: SearchOptions) {
-  const { context, where } = await compileWhereFor(transaction, options.filter);
+  const { context, where } = await compileWhereFor(transaction, options.filter, options.search);
   const [totalRow] = await transaction.execute<{ total: number }>(countQuery(where));
 
   const rows = await transaction.execute<{

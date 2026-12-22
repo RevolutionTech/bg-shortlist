@@ -5,3 +5,13 @@ export const serverPort = 3100;
 
 export const e2eDatabaseUrl =
   process.env.E2E_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:54322/bg_shortlist_e2e";
+
+// The test organizer. `pnpm organizer:create-test` creates it in local Supabase.
+export const organizerEmail = process.env.TEST_ORGANIZER_EMAIL ?? "organizer@example.test";
+export const organizerPassword = process.env.TEST_ORGANIZER_PASSWORD ?? "test-organizer-password";
+
+// Local Supabase Auth, and its public demo key. Tests use them to get a token for the API, so
+// they can clean up saved filters.
+export const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+export const supabasePublishableKey =
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";

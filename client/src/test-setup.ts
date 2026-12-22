@@ -6,3 +6,14 @@ import { afterEach } from "vitest";
 window.scrollTo = () => {};
 
 afterEach(cleanup);
+
+// jsdom lacks these browser APIs. Radix and dnd-kit use them.
+window.HTMLElement.prototype.hasPointerCapture = () => false;
+window.HTMLElement.prototype.setPointerCapture = () => {};
+window.HTMLElement.prototype.releasePointerCapture = () => {};
+window.HTMLElement.prototype.scrollIntoView = () => {};
+window.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
