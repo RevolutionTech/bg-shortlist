@@ -10,6 +10,10 @@
       "types": "./src/filters/definition.ts",
       "default": "./src/filters/definition.ts"
     },
+    "./db/palette": {
+      "types": "./src/db/palette.ts",
+      "default": "./src/db/palette.ts"
+    },
     "./games/sorts": {
       "types": "./src/games/sorts.ts",
       "default": "./src/games/sorts.ts"

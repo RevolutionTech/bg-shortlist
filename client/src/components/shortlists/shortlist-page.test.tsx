@@ -68,6 +68,16 @@ describe("the details of a shortlist", () => {
     );
   });
 
+  it("links to the participant page of the shortlist", async () => {
+    startFakeServer({ shortlists: [openShortlist()] });
+    renderApp("/shortlists/s1", signedIn());
+
+    expect(await screen.findByRole("link", { name: "Open participant page" })).toHaveAttribute(
+      "href",
+      "/s/tokens1",
+    );
+  });
+
   it("lists the games with the most votes first, with votes, voters, players and time", async () => {
     startFakeServer({ shortlists: [openShortlist()] });
     renderApp("/shortlists/s1", signedIn());

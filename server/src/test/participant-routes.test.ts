@@ -74,8 +74,29 @@ describe("GET /api/share/:shareToken", () => {
         bgg_rating: 7.1,
         bgg_rank: 450,
         weight: 2.3,
+        my_rating: null,
+        play_count: 0,
+        last_played_on: null,
+        acquisition_date: null,
       },
     ]);
+  });
+
+  it("returns the organizer's private sort values of each game", async () => {
+    // Fixture game 900501: rated 9 by the organizer, added on 2020-01-01, played 2 + 1 times.
+    const shortlist = await context.seedShortlist({ games: [{ bggId: 900501 }] });
+
+    const view = await readVisibleShortlist(
+      await context.request(`/api/share/${shortlist.shareToken}`),
+    );
+
+    expect(view.games[0]).toMatchObject({
+      bgg_id: 900501,
+      my_rating: 9,
+      play_count: 3,
+      last_played_on: "2023-03-03",
+      acquisition_date: "2020-01-01",
+    });
   });
 
   it("reports an Open shortlist whose end date has passed as past", async () => {

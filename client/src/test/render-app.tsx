@@ -27,8 +27,15 @@ export function fakeAuth(options: {
   };
 }
 
-export function renderApp(url: string, auth: Auth) {
+export function renderApp(
+  url: string,
+  auth: Auth,
+  options: { localStorage?: Record<string, string> } = {},
+) {
   window.localStorage.clear();
+  for (const [key, value] of Object.entries(options.localStorage ?? {})) {
+    window.localStorage.setItem(key, value);
+  }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createAppRouter(queryClient, auth, createMemoryHistory({ initialEntries: [url] }));
   render(

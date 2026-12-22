@@ -117,3 +117,73 @@ describe("participant colors", () => {
     expect([...colors].sort()).toEqual([...PARTICIPANT_COLORS].sort());
   });
 });
+
+describe("preferred color", () => {
+  async function joinPreferring(
+    shareToken: string,
+    name: string,
+    preferredColor: unknown,
+    deviceToken = newDeviceToken(),
+  ) {
+    return context.request(`/api/share/${shareToken}/participant`, {
+      method: "POST",
+      deviceToken,
+      body: { name, preferredColor },
+    });
+  }
+
+  it("gives the preferred color when no one on the shortlist has it", async () => {
+    // Without the preference, a random pick would miss brown often, so repeat the join.
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const shortlist = await context.seedShortlist();
+      await context.seedParticipant(shortlist.id, { name: "Sam", color: "red" });
+
+      const response = await joinPreferring(shortlist.shareToken, "Alex", "brown");
+
+      expect(((await response.json()) as { color: string }).color).toBe("brown");
+    }
+  });
+
+  it("does not give the preferred color when another participant has it", async () => {
+    const shortlist = await context.seedShortlist();
+    await context.seedParticipant(shortlist.id, { name: "Sam", color: "brown" });
+
+    const response = await joinPreferring(shortlist.shareToken, "Alex", "brown");
+
+    // Eight colors are unused, so the rules pick one of them.
+    expect(((await response.json()) as { color: string }).color).not.toBe("brown");
+  });
+
+  it("does not give the preferred color when a participant with the same name has it", async () => {
+    const shortlist = await context.seedShortlist();
+    await context.seedParticipant(shortlist.id, { name: "Alex", color: "brown" });
+
+    const response = await joinPreferring(shortlist.shareToken, " alex", "brown");
+
+    expect(((await response.json()) as { color: string }).color).not.toBe("brown");
+  });
+
+  it("answers 400 for a color that is not in the palette", async () => {
+    const shortlist = await context.seedShortlist();
+
+    const response = await joinPreferring(shortlist.shareToken, "Alex", "magenta");
+
+    expect(response.status).toBe(400);
+    expect(await context.db.select().from(participants)).toHaveLength(0);
+  });
+
+  it("keeps the first participant when the same device joins again with another preferred color", async () => {
+    const shortlist = await context.seedShortlist();
+    const deviceToken = newDeviceToken();
+    const first = (await (
+      await joinPreferring(shortlist.shareToken, "Sam", "pink", deviceToken)
+    ).json()) as { id: string; color: string };
+
+    const second = (await (
+      await joinPreferring(shortlist.shareToken, "Sam", "cyan", deviceToken)
+    ).json()) as { id: string; color: string };
+
+    expect(second).toEqual({ ...first, name: "Sam" });
+    expect(first.color).toBe("pink");
+  });
+});

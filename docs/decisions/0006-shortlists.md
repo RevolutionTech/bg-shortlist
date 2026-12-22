@@ -18,6 +18,11 @@ The organizer turns a filter into a shortlist for one event. This record lists t
 - **Responded** means a participant has at least one mark on an active game. A participant with no such mark has not responded.
 - **Share link** is `<origin>/s/<share token>`. The QR code shows only for an Open shortlist.
 - **Participant colors.** There are 9 colors that differ clearly from each other: red, orange, yellow, green, cyan, blue, purple, pink, brown. A new participant gets a color that few people use on the shortlist. A color is never the only cue: the name is always shown. The color is not the same as that of another participant with the same name, unless all colors are in use.
+- **Joining.** A browser keeps `{ deviceToken, name, color }` in local storage (key `bg-shortlist.participant`). The device token is made once and used on every shortlist. A new browser or device is a new participant. When a browser has a saved name, it joins an Open shortlist at once. Otherwise a name form shows above the games, and the toggles stay off until the person joins.
+- **Rename** changes the name on this shortlist and the saved name. Other shortlists keep the name that they have.
+- **Stable colors.** Join and rename answers carry the color. The browser saves it and sends it as `preferredColor` on the next join. The server uses it only if no one on that shortlist has it. Otherwise the normal color rules apply. This also covers a participant with the same name.
+- **Private sort values.** `get_shortlist` sends the organizer's rating, play count, last play and acquisition date of each game, so participants can sort by them. Anyone with the link can see them. The organizer chose this.
+- **The participant page** sorts in the browser. The sort and direction are in the address (`sort`, `dir`). The default is votes, most first, then by name. A game with no value for a sort goes last. A Past shortlist shows all results and no toggles. The page refreshes every 30 seconds and when the window gets focus.
 - **The app does not store which games the organizer selects.**
 
 ## Consequences
