@@ -5,6 +5,7 @@ import type {
   GroupNode,
 } from "@bg-shortlist/server/filters/definition";
 import { GAME_TYPE_LABELS, STATUS_LABELS } from "./criteria";
+import { tagLabel } from "./tags";
 
 /** The names of the things that criteria point to by id. */
 export type NameLookup = {
@@ -132,8 +133,9 @@ export function describeCriterion(node: CriterionNode, names: NameLookup = EMPTY
     case "bestPlayerCount":
       return `Best at ${node.players}${node.insufficientData === "include" ? " (or few votes)" : ""}`;
     case "tags": {
-      if (node.match.type === "hasNone") return `No tag: ${joinList(node.match.values, "or")}`;
-      return `Tag: ${joinList(node.match.values, node.match.type === "hasAnyOf" ? "or" : "and")}`;
+      const tags = node.match.values.map(tagLabel);
+      if (node.match.type === "hasNone") return `No tag: ${joinList(tags, "or")}`;
+      return `Tag: ${joinList(tags, node.match.type === "hasAnyOf" ? "or" : "and")}`;
     }
     case "collection":
       return `In collection: ${joinList(
