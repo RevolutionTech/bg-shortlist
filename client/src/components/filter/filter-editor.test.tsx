@@ -31,6 +31,18 @@ const recommendedAtFour: FilterNode = {
   players: 4,
   insufficientData: "exclude",
 };
+const playedAtAll: FilterNode = {
+  kind: "criterion",
+  not: false,
+  criterion: "playCount",
+  match: { type: "played" },
+};
+const baseGames: FilterNode = {
+  kind: "criterion",
+  not: false,
+  criterion: "gameType",
+  match: { type: "isOneOf", values: ["base_game"] },
+};
 const notParty: FilterNode = { kind: "savedFilter", filterId: PARTY_ID, not: true };
 
 const group = (operator: "and" | "or", children: FilterNode[]): FilterNode => ({
@@ -69,7 +81,7 @@ describe("the filter editor", () => {
 
     await waitFor(() =>
       expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
-        'Owned AND (Best at 4 OR Recommended at 4) AND NOT "Party games"',
+        'Owned AND NOT "Party games" AND (Recommended at 4 OR Best at 4)',
       ),
     );
   });
@@ -92,13 +104,48 @@ describe("the filter editor", () => {
     );
   });
 
+  it("lists criteria in the order of the criteria list, whatever order they are stored in", async () => {
+    const { editor } = await openEditor(filterOf(playedAtAll, baseGames));
+
+    const edits = within(editor).getAllByRole("button", { name: /^Edit / });
+    expect(edits.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Edit Base game",
+      "Edit Played",
+    ]);
+    expect(within(editor).getByTestId("filter-summary")).toHaveTextContent("Base game AND Played");
+  });
+
+  it("edits and removes the node that is shown, not the node at the same position in storage", async () => {
+    const { editor } = await openEditor(filterOf(playedAtAll, baseGames));
+
+    await userEvent.click(within(editor).getByRole("button", { name: "Remove Base game" }));
+
+    expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(/^Played$/);
+
+    await userEvent.click(within(editor).getByRole("button", { name: "Edit Played" }));
+    expect(await screen.findByRole("dialog", { name: "Edit: Play count" })).toBeInTheDocument();
+  });
+
+  it("offers to add a criterion, a saved filter and a group, in that order", async () => {
+    const { editor } = await openEditor(filterOf(owned));
+
+    await userEvent.click(within(editor).getByRole("button", { name: "Add to Main group" }));
+
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Add criterion",
+      "Add saved filter",
+      "Add group",
+    ]);
+  });
+
   it("changes OR to AND for one group", async () => {
     const { editor } = await openEditor(nestedTree);
 
     await userEvent.click(within(editor).getByRole("button", { name: "AND in Group 1" }));
 
     expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
-      'Owned AND (Best at 4 AND Recommended at 4) AND NOT "Party games"',
+      'Owned AND NOT "Party games" AND (Recommended at 4 AND Best at 4)',
     );
   });
 
@@ -108,7 +155,7 @@ describe("the filter editor", () => {
     await userEvent.click(within(editor).getByRole("button", { name: "NOT for Group 1" }));
 
     expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
-      'Owned AND NOT (Best at 4 OR Recommended at 4) AND NOT "Party games"',
+      'Owned AND NOT "Party games" AND NOT (Recommended at 4 OR Best at 4)',
     );
     expect(within(editor).getByRole("button", { name: "NOT for Group 1" })).toHaveAttribute(
       "aria-pressed",
@@ -142,7 +189,7 @@ describe("the filter editor", () => {
     await userEvent.click(within(editor).getByRole("button", { name: "Remove Owned" }));
 
     expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
-      '(Best at 4 OR Recommended at 4) AND NOT "Party games"',
+      'NOT "Party games" AND (Recommended at 4 OR Best at 4)',
     );
   });
 
@@ -165,7 +212,7 @@ describe("the filter editor", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Main group" }));
 
     expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
-      'Owned AND Recommended at 4 AND NOT "Party games" AND Best at 4',
+      'Owned AND Best at 4 AND NOT "Party games" AND Recommended at 4',
     );
   });
 
@@ -278,7 +325,7 @@ describe("the filter editor on a phone", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Main group" }));
 
     expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
-      'Owned AND Recommended at 4 AND NOT "Party games" AND Best at 4',
+      'Owned AND Best at 4 AND NOT "Party games" AND Recommended at 4',
     );
   });
 
@@ -290,7 +337,7 @@ describe("the filter editor on a phone", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
 
     expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
-      '(Best at 4 OR Recommended at 4) AND NOT "Party games"',
+      'NOT "Party games" AND (Recommended at 4 OR Best at 4)',
     );
   });
 
@@ -315,7 +362,7 @@ describe("the filter editor on a phone", () => {
 
     expect(await screen.findByRole("menuitem", { name: "Add criterion" })).toBeVisible();
     expect(within(editor).getByTestId("filter-summary")).toHaveTextContent(
-      'NOT Owned AND NOT (Best at 4 AND Recommended at 4) AND NOT "Party games"',
+      'NOT Owned AND NOT "Party games" AND NOT (Recommended at 4 AND Best at 4)',
     );
   });
 });

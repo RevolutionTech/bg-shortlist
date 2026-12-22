@@ -6,6 +6,7 @@ import type {
 } from "@bg-shortlist/server/filters/definition";
 import { GAME_TYPE_LABELS, STATUS_LABELS } from "./criteria";
 import { tagLabel } from "./tags";
+import { orderedChildren } from "./tree";
 
 /** The names of the things that criteria point to by id. */
 export type NameLookup = {
@@ -156,8 +157,8 @@ export function describeLeaf(node: CriterionNode | FilterNode, names: NameLookup
 }
 
 function describeGroup(group: GroupNode, names: NameLookup, isRoot = false): string {
-  const parts = group.children
-    .map((child) => describeLeaf(child, names))
+  const parts = orderedChildren(group)
+    .map(({ node }) => describeLeaf(node, names))
     .filter((part) => part !== "");
   if (parts.length === 0) return "";
   const joined = parts.join(group.operator === "and" ? " AND " : " OR ");

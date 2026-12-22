@@ -51,6 +51,7 @@ import {
   type NodePath,
   newGroup,
   nodeAt,
+  orderedChildren,
   removeNode,
   setOperator,
   toggleNot,
@@ -308,16 +309,16 @@ function GroupBlock({
               Add criterion
             </DropdownMenuItem>
             <DropdownMenuItem
-              disabled={!canAddGroup(actions.root, path)}
-              onSelect={() => actions.change(addChild(actions.root, path, newGroup()))}
-            >
-              Add group
-            </DropdownMenuItem>
-            <DropdownMenuItem
               disabled={!canAddNode(actions.root)}
               onSelect={() => actions.addSavedFilter(path)}
             >
               Add saved filter
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!canAddGroup(actions.root, path)}
+              onSelect={() => actions.change(addChild(actions.root, path, newGroup()))}
+            >
+              Add group
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -350,7 +351,7 @@ function GroupBlock({
         </p>
       ) : (
         <ul className={cn("flex flex-col", isWide ? "gap-2" : "gap-1")}>
-          {group.children.map((child, index) => {
+          {orderedChildren(group).map(({ node: child, index }) => {
             const childPath = [...path, index];
             return child.kind === "group" ? (
               <li key={pathKey(childPath)}>

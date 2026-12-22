@@ -10,6 +10,7 @@ import {
   moveNode,
   newGroup,
   nodeAt,
+  orderedChildren,
   removeNode,
   setOperator,
   toggleNot,
@@ -27,6 +28,18 @@ const bestAtFour: FilterNode = {
   criterion: "bestPlayerCount",
   players: 4,
   insufficientData: "exclude",
+};
+const baseGames: FilterNode = {
+  kind: "criterion",
+  not: false,
+  criterion: "gameType",
+  match: { type: "isOneOf", values: ["base_game"] },
+};
+const playedAtAll: FilterNode = {
+  kind: "criterion",
+  not: false,
+  criterion: "playCount",
+  match: { type: "played" },
 };
 const savedReference: FilterNode = {
   kind: "savedFilter",
@@ -172,6 +185,56 @@ describe("groups", () => {
 
     expect(canAddGroup(sevenLevels, [0, 0, 0, 0, 0, 0])).toBe(true);
     expect(canAddGroup(eightLevels, [0, 0, 0, 0, 0, 0, 0])).toBe(false);
+  });
+});
+
+describe("the order of the children of a group", () => {
+  it("puts criteria in the order of the criteria list", () => {
+    const root = group("and", [playedAtAll, bestAtFour, baseGames, owned]);
+
+    expect(
+      orderedChildren(root).map(({ node }) => (node as { criterion: string }).criterion),
+    ).toEqual(["gameType", "collectionStatus", "playCount", "bestPlayerCount"]);
+  });
+
+  it("keeps the stored order of criteria of the same kind", () => {
+    const wishlisted: FilterNode = { ...owned, match: { type: "isOneOf", values: ["wishlist"] } };
+    const root = group("and", [wishlisted, baseGames, owned]);
+
+    expect(orderedChildren(root).map(({ index }) => index)).toEqual([1, 0, 2]);
+  });
+
+  it("puts saved filters after criteria and groups after saved filters", () => {
+    const inner = group("or", []);
+    const root = group("and", [inner, savedReference, playedAtAll, baseGames]);
+
+    expect(orderedChildren(root).map(({ node }) => node)).toEqual([
+      baseGames,
+      playedAtAll,
+      savedReference,
+      inner,
+    ]);
+  });
+
+  it("gives the stored index of each child", () => {
+    const root = group("and", [playedAtAll, baseGames]);
+
+    expect(orderedChildren(root)).toEqual([
+      { node: baseGames, index: 1 },
+      { node: playedAtAll, index: 0 },
+    ]);
+  });
+
+  it("numbers groups in the order they are shown", () => {
+    const first = group("and", [owned]);
+    const second = group("or", [bestAtFour]);
+    const root = group("and", [second, savedReference, first]);
+
+    expect(listGroups(root).map(({ label, path }) => ({ label, path }))).toEqual([
+      { label: "Main group", path: [] },
+      { label: "Group 1", path: [0] },
+      { label: "Group 2", path: [2] },
+    ]);
   });
 });
 
