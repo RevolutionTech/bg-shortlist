@@ -41,9 +41,14 @@ export async function readContext(transaction: Transaction) {
   const [settings] = await transaction.execute<{
     bgg_username: string;
     sufficient_votes: number;
-  }>(sql`select bgg_username, sufficient_votes from bg_shortlist.settings`);
+    time_zone: string;
+  }>(sql`select bgg_username, sufficient_votes, time_zone from bg_shortlist.settings`);
   if (!settings) throw new Error("The settings row is missing.");
-  return { bggUsername: settings.bgg_username, sufficientVotes: settings.sufficient_votes };
+  return {
+    bggUsername: settings.bgg_username,
+    sufficientVotes: settings.sufficient_votes,
+    timeZone: settings.time_zone,
+  };
 }
 
 /**

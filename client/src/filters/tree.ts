@@ -1,4 +1,5 @@
 import {
+  CRITERION_NAMES,
   type FilterDefinition,
   type FilterNode,
   type GroupNode,
@@ -116,6 +117,21 @@ export function moveNode(root: GroupNode, from: NodePath, toGroup: NodePath): Gr
   return groupDepthOf(moved) > MAX_GROUP_DEPTH ? null : moved;
 }
 
+/**
+ * The children of a group in the order they are shown: criteria in the order of the criteria
+ * list, then saved filters, then groups. Nodes of the same kind keep their stored order. Each
+ * entry has the stored index, which is the one that paths use.
+ */
+export function orderedChildren(group: GroupNode): { node: FilterNode; index: number }[] {
+  const rank = (node: FilterNode) => {
+    if (node.kind === "criterion") return CRITERION_NAMES.indexOf(node.criterion);
+    return node.kind === "savedFilter" ? CRITERION_NAMES.length : CRITERION_NAMES.length + 1;
+  };
+  return group.children
+    .map((node, index) => ({ node, index }))
+    .sort((first, second) => rank(first.node) - rank(second.node) || first.index - second.index);
+}
+
 export type GroupEntry = { path: NodePath; group: GroupNode; depth: number; label: string };
 
 /** Every group, in reading order. The root group has depth 1 and the label "Main group". */
@@ -124,7 +140,7 @@ export function listGroups(root: GroupNode): GroupEntry[] {
   const walk = (group: GroupNode, path: NodePath, label: string) => {
     entries.push({ path, group, depth: path.length + 1, label });
     let groupNumber = 0;
-    group.children.forEach((child, index) => {
+    orderedChildren(group).forEach(({ node: child, index }) => {
       if (child.kind !== "group") return;
       groupNumber += 1;
       walk(

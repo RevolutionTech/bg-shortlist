@@ -51,7 +51,20 @@ describe("summary of a filter", () => {
     const root = group("and", [owned, group("or", [bestAtFour, recommendedAtFour]), partyGames]);
 
     expect(summarizeFilter(root, names)).toBe(
-      'Owned AND (Best at 4 OR Recommended at 4) AND NOT "Party games"',
+      'Owned AND NOT "Party games" AND (Recommended at 4 OR Best at 4)',
+    );
+  });
+
+  it("lists criteria in the order of the criteria list, then saved filters, then groups", () => {
+    const root = group("and", [
+      group("or", [bestAtFour, recommendedAtFour]),
+      partyGames,
+      bestAtFour,
+      owned,
+    ]);
+
+    expect(summarizeFilter(root, names)).toBe(
+      'Owned AND Best at 4 AND NOT "Party games" AND (Recommended at 4 OR Best at 4)',
     );
   });
 
@@ -66,7 +79,7 @@ describe("summary of a filter", () => {
   it("puts NOT before a group in brackets", () => {
     const root = group("and", [group("or", [bestAtFour, recommendedAtFour], true)]);
 
-    expect(summarizeFilter(root, names)).toBe("NOT (Best at 4 OR Recommended at 4)");
+    expect(summarizeFilter(root, names)).toBe("NOT (Recommended at 4 OR Best at 4)");
   });
 
   it("names a saved filter that is not known as unknown", () => {
@@ -210,6 +223,23 @@ describe("text of a criterion", () => {
         names,
       ),
     ).toBe("Played, from 2025-01-01 to 2025-06-30");
+  });
+
+  it("says the last days that a play count applies to", () => {
+    const playedLast = (days: number) =>
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "played" },
+          playedOn: { type: "last", days },
+        },
+        names,
+      );
+
+    expect(playedLast(30)).toBe("Played, in the last 30 days");
+    expect(playedLast(1)).toBe("Played, in the last day");
   });
 
   it("says every subfilter of a play count in one text", () => {

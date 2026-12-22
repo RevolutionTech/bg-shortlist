@@ -39,15 +39,24 @@ const playCountMatch = z.discriminatedUnion("type", [
 
 const isoDate = z.iso.date();
 
-/** Narrows the plays that a play count adds up. */
-const playedOnRange = z
-  .object({ from: isoDate.optional(), to: isoDate.optional() })
+/** Plays between two dates. Stored filters of this form have no `type` key. */
+const absolutePlayedOn = z
+  .strictObject({ from: isoDate.optional(), to: isoDate.optional() })
   .refine((range) => range.from !== undefined || range.to !== undefined, {
     message: "Give a from date, a to date, or both",
   })
   .refine((range) => range.from === undefined || range.to === undefined || range.from <= range.to, {
     message: "from must not be after to",
   });
+
+/** The last N calendar days, counting today. */
+const relativePlayedOn = z.strictObject({
+  type: z.literal("last"),
+  days: z.number().int().min(1).max(36_500),
+});
+
+/** Narrows the plays that a play count adds up. */
+const playedOnRange = z.union([relativePlayedOn, absolutePlayedOn]);
 
 const playersAtPlay = z.discriminatedUnion("type", [
   z.object({ type: z.literal("equals"), players: positiveInteger }),

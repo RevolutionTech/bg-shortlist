@@ -215,6 +215,7 @@ describe("play count", () => {
     await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
 
     await userEvent.click(screen.getByRole("checkbox", { name: "On some dates" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Between dates" }));
     expect(confirm()).toBeDisabled();
     await userEvent.type(screen.getByLabelText("From date"), "2025-01-01");
     await userEvent.click(confirm());
@@ -228,11 +229,44 @@ describe("play count", () => {
     expect(lastCriterionSent(server)).not.toHaveProperty("playedOn.to");
   });
 
+  it("sends the last 30 days by default when dates are turned on", async () => {
+    const server = startServer();
+    await openCriterionSheet("Play count");
+    await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "On some dates" }));
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "playCount",
+        playedOn: { type: "last", days: 30 },
+      }),
+    );
+  });
+
+  it("sends a relative period that is chosen", async () => {
+    const server = startServer();
+    await openCriterionSheet("Play count");
+    await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "On some dates" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Last 7 days" }));
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        playedOn: { type: "last", days: 7 },
+      }),
+    );
+  });
+
   it("explains a date range that goes backwards, and keeps Confirm disabled", async () => {
     startServer();
     await openCriterionSheet("Play count");
     await userEvent.click(await screen.findByRole("radio", { name: "Played at least once" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "On some dates" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Between dates" }));
 
     await userEvent.type(screen.getByLabelText("From date"), "2025-03-01");
     await userEvent.type(screen.getByLabelText("To date"), "2025-02-01");

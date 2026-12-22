@@ -6,6 +6,8 @@ export type CompileContext = {
   bggUsername: string;
   /** The number of votes a player count poll needs before it counts. */
   sufficientVotes: number;
+  /** The time zone that decides what "today" is for relative dates. */
+  timeZone: string;
 };
 
 // Column names come from this fixed map and never from the request.
@@ -207,11 +209,15 @@ function playCountSubquery(
   if (node.location) {
     conditions.push(sql`p.location in ${list(distinct(node.location.values))}`);
   }
-  if (node.playedOn?.from !== undefined) {
-    conditions.push(sql`p.played_on >= ${node.playedOn.from}::date`);
-  }
-  if (node.playedOn?.to !== undefined) {
-    conditions.push(sql`p.played_on <= ${node.playedOn.to}::date`);
+  const { playedOn } = node;
+  if (playedOn && "type" in playedOn) {
+    const today = sql`(now() at time zone ${context.timeZone}::text)::date`;
+    conditions.push(
+      sql`p.played_on > ${today} - ${playedOn.days}::integer and p.played_on <= ${today}`,
+    );
+  } else if (playedOn) {
+    if (playedOn.from !== undefined) conditions.push(sql`p.played_on >= ${playedOn.from}::date`);
+    if (playedOn.to !== undefined) conditions.push(sql`p.played_on <= ${playedOn.to}::date`);
   }
   if (node.players) conditions.push(playersCondition(node.players));
   const narrowing = conditions.map((condition) => sql` and ${condition}`);

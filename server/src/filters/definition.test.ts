@@ -42,6 +42,28 @@ describe("play count definition", () => {
     expect(isValid({ playedOn: { to: "2025-01-01" } })).toBe(true);
   });
 
+  it("accepts a relative period of days", () => {
+    expect(isValid({ playedOn: { type: "last", days: 30 } })).toBe(true);
+    expect(isValid({ playedOn: { type: "last", days: 1 } })).toBe(true);
+    expect(isValid({ playedOn: { type: "last", days: 36500 } })).toBe(true);
+  });
+
+  it("rejects a relative period with a number of days that is not 1 to 36500", () => {
+    expect(isValid({ playedOn: { type: "last", days: 0 } })).toBe(false);
+    expect(isValid({ playedOn: { type: "last", days: 36501 } })).toBe(false);
+    expect(isValid({ playedOn: { type: "last", days: 1.5 } })).toBe(false);
+    expect(isValid({ playedOn: { type: "last" } })).toBe(false);
+  });
+
+  it("rejects a relative period that also has dates", () => {
+    expect(isValid({ playedOn: { type: "last", days: 30, from: "2025-01-01" } })).toBe(false);
+  });
+
+  it("rejects dates with an unknown period type", () => {
+    expect(isValid({ playedOn: { type: "next", days: 30 } })).toBe(false);
+    expect(isValid({ playedOn: { type: "last", from: "2025-01-01" } })).toBe(false);
+  });
+
   it("rejects an empty list of locations", () => {
     expect(isValid({ location: { type: "isOneOf", values: [] } })).toBe(false);
   });
