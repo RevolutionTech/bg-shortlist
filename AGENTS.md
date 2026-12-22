@@ -42,6 +42,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `drizzle/`: SQL migrations. Do not edit `drizzle/meta/`. Triggers, grants and functions are custom migrations (`pnpm db:generate --custom --name <name>`).
   - `src/test/`: integration tests and their helpers. They run on the `bg_shortlist_test` database. `organizer-client.ts` builds filters and calls the API as the organizer.
 - `e2e/`: Playwright tests in Chromium, Firefox and WebKit, on a phone and on a desktop. See `e2e/README.md`.
+- `.github/workflows/`: `ci.yml` (checks and browser tests on every push) and `deploy.yml` (migrates and deploys to Vercel when CI passes on `main`). See `docs/deployment.md`.
 - `fixtures/`: test setup. `schema.sql` copies the tables of where-to-play that this app uses. `data.sql` is small, hand-written data. Neither file is a migration. Neither runs against production.
 - `supabase/config.toml`: local Supabase stack. Do not add `supabase/migrations` or `seed.sql`. Drizzle owns migrations.
 - `docs/decisions/`: decision records.
