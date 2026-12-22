@@ -13,6 +13,7 @@ export type FakeSavedFilter = {
   id: string;
   name: string;
   definition: FilterDefinition;
+  isFavourite?: boolean;
 };
 
 const NOW = "2026-01-01T00:00:00.000Z";
@@ -252,6 +253,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     createdAt: NOW,
     updatedAt: NOW,
     definitionUpdatedAt: NOW,
+    isFavourite: filter.isFavourite ?? false,
   });
   const fullOf = (filter: FakeSavedFilter) => ({
     ...summaryOf(filter),
@@ -426,7 +428,13 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     }
     if (pathname === "/api/filters" && method === "GET") {
       return Response.json({
-        filters: [...savedFilters].sort((a, b) => a.name.localeCompare(b.name)).map(summaryOf),
+        filters: [...savedFilters]
+          .sort(
+            (a, b) =>
+              Number(b.isFavourite ?? false) - Number(a.isFavourite ?? false) ||
+              a.name.localeCompare(b.name),
+          )
+          .map(summaryOf),
       });
     }
     if (pathname === "/api/filters" && method === "POST") {
@@ -444,12 +452,16 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     const shortlistResponse = respondToShortlists(pathname, method, url, body);
     if (shortlistResponse) return shortlistResponse;
 
-    const match = pathname.match(/^\/api\/filters\/([^/]+)(\/usages|\/duplicate)?$/);
+    const match = pathname.match(/^\/api\/filters\/([^/]+)(\/usages|\/duplicate|\/favourite)?$/);
     if (match) {
       const filter = savedFilters.find((entry) => entry.id === match[1]);
       if (!filter) return Response.json({ error: "not_found" }, { status: 404 });
       if (match[2] === "/usages") {
         return Response.json(settings.usages?.[filter.id] ?? { filters: [], shortlists: [] });
+      }
+      if (match[2] === "/favourite" && method === "PUT") {
+        filter.isFavourite = body.favourite === true;
+        return Response.json(fullOf(filter));
       }
       if (match[2] === "/duplicate") {
         const copy: FakeSavedFilter = {

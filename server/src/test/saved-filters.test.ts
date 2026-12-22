@@ -23,6 +23,7 @@ type SavedFilterBody = {
   createdAt: string;
   updatedAt: string;
   definitionUpdatedAt: string;
+  isFavourite: boolean;
 };
 type Usages = {
   filters: { id: string; name: string }[];
@@ -266,6 +267,125 @@ describe("update", () => {
     });
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe("favourites", () => {
+  const MISSING_ID = "00000000-0000-4000-8000-000000000000";
+
+  async function setFavourite(filterId: string, favourite: boolean) {
+    return organizer.put(`/api/filters/${filterId}/favourite`, { favourite });
+  }
+
+  async function listNames() {
+    const { filters } = await organizer.readJson<{ filters: SavedFilterBody[] }>(
+      await organizer.get("/api/filters"),
+    );
+    return filters.map((filter) => filter.name);
+  }
+
+  it("starts a new filter as not a favourite", async () => {
+    const created = await createFilter("Owned games");
+
+    expect(created.isFavourite).toBe(false);
+  });
+
+  it("marks a filter as a favourite and clears it again", async () => {
+    const created = await createFilter("Owned games");
+
+    const marked = await organizer.readJson<SavedFilterBody>(await setFavourite(created.id, true));
+    expect(marked.isFavourite).toBe(true);
+    expect((await readFilter(created.id)).isFavourite).toBe(true);
+
+    const cleared = await organizer.readJson<SavedFilterBody>(
+      await setFavourite(created.id, false),
+    );
+    expect(cleared.isFavourite).toBe(false);
+    expect((await readFilter(created.id)).isFavourite).toBe(false);
+  });
+
+  it("answers 404 for a filter that does not exist", async () => {
+    const response = await setFavourite(MISSING_ID, true);
+
+    expect(response.status).toBe(404);
+  });
+
+  it("refuses a body without a true or false value", async () => {
+    const created = await createFilter("Owned games");
+
+    const response = await organizer.put(`/api/filters/${created.id}/favourite`, {
+      favourite: "yes",
+    });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("refuses a request without a token", async () => {
+    const created = await createFilter("Owned games");
+
+    const response = await context.app.request(`/api/filters/${created.id}/favourite`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ favourite: true }),
+    });
+
+    expect(response.status).toBe(401);
+    expect((await readFilter(created.id)).isFavourite).toBe(false);
+  });
+
+  it("lists the favourites first, then the other filters, each by name", async () => {
+    await createFilter("Alpha");
+    const beta = await createFilter("Beta");
+    await createFilter("Gamma");
+    const delta = await createFilter("Delta");
+    await setFavourite(delta.id, true);
+    await setFavourite(beta.id, true);
+
+    expect(await listNames()).toEqual(["Beta", "Delta", "Alpha", "Gamma"]);
+  });
+
+  it("does not count a star as an edit of the filter", async () => {
+    const created = await createFilter("Owned games");
+
+    const marked = await organizer.readJson<SavedFilterBody>(await setFavourite(created.id, true));
+
+    expect(marked.updatedAt).toBe(created.updatedAt);
+    expect(marked.definitionUpdatedAt).toBe(created.definitionUpdatedAt);
+  });
+
+  it("still counts a rename as an edit after a star", async () => {
+    const created = await createFilter("Before");
+    await setFavourite(created.id, true);
+
+    const renamed = await organizer.readJson<SavedFilterBody>(
+      await organizer.patch(`/api/filters/${created.id}`, { name: "After" }),
+    );
+
+    expect(renamed.isFavourite).toBe(true);
+    expect(Date.parse(renamed.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
+  });
+
+  it("makes a copy that is not a favourite", async () => {
+    const original = await createFilter("Owned games");
+    await setFavourite(original.id, true);
+
+    const copy = await organizer.readJson<SavedFilterBody>(
+      await organizer.post(`/api/filters/${original.id}/duplicate`),
+    );
+
+    expect(copy.isFavourite).toBe(false);
+    expect((await readFilter(original.id)).isFavourite).toBe(true);
+  });
+
+  it("lists the filters that use a filter with favourites first", async () => {
+    const base = await createFilter("Base");
+    const zulu = await createFilter("Zulu", filterOf(reference(base.id)));
+    await createFilter("Alpha", filterOf(reference(base.id)));
+    await setFavourite(zulu.id, true);
+
+    const usages = await readUsages(base.id);
+
+    expect(usages.filters.map((filter) => filter.name)).toEqual(["Zulu", "Alpha"]);
   });
 });
 

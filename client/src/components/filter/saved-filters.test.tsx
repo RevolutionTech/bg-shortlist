@@ -352,3 +352,98 @@ describe("references", () => {
     expect(await within(editor).findByRole("alert")).toHaveTextContent("does not exist any more");
   });
 });
+
+describe("favourite saved filters", () => {
+  async function openPicker(editor: HTMLElement) {
+    await chooseFromMenu(editor, "Open saved filter…");
+    return screen.findByRole("dialog", { name: "Open a saved filter" });
+  }
+  const rowNames = (dialog: HTMLElement) =>
+    within(dialog)
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
+
+  it("lists favourites first", async () => {
+    startServer({ savedFilters: [weekend, { ...party, isFavourite: true }] });
+    const editor = await openEditor();
+
+    const dialog = await openPicker(editor);
+
+    await within(dialog).findByText("Party games");
+    expect(rowNames(dialog)).toEqual(["Party games", "Weekend"]);
+    const partyRow = within(dialog).getByText("Party games").closest("li") as HTMLElement;
+    expect(
+      within(partyRow).getByRole("button", { name: "Remove Party games from favourites" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("stars a filter, moves it to the top and tells the server", async () => {
+    const server = startServer();
+    const editor = await openEditor();
+    const dialog = await openPicker(editor);
+    const partyRow = (await within(dialog).findByText("Party games")).closest("li") as HTMLElement;
+
+    await userEvent.click(
+      within(partyRow).getByRole("button", { name: "Add Party games to favourites" }),
+    );
+
+    await waitFor(() => expect(rowNames(dialog)).toEqual(["Party games", "Weekend"]));
+    expect(server.requestsTo("PUT", `/api/filters/${PARTY_ID}/favourite`)[0]?.json).toEqual({
+      favourite: true,
+    });
+    expect(
+      within(partyRow).getByRole("button", { name: "Remove Party games from favourites" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("clears a star and puts the filter back in the order of names", async () => {
+    startServer({ savedFilters: [weekend, { ...party, isFavourite: true }] });
+    const editor = await openEditor();
+    const dialog = await openPicker(editor);
+    const partyRow = (await within(dialog).findByText("Party games")).closest("li") as HTMLElement;
+
+    await userEvent.click(
+      within(partyRow).getByRole("button", { name: "Remove Party games from favourites" }),
+    );
+
+    await waitFor(() => expect(rowNames(dialog)).toEqual(["Party games", "Weekend"]));
+    expect(
+      within(partyRow).getByRole("button", { name: "Add Party games to favourites" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("goes back to the old star and says so when the server refuses", async () => {
+    const server = startServer();
+    const editor = await openEditor();
+    const dialog = await openPicker(editor);
+    const partyRow = (await within(dialog).findByText("Party games")).closest("li") as HTMLElement;
+    server.failNext("PUT", /\/favourite$/, 500, { error: "server_error" });
+
+    await userEvent.click(
+      within(partyRow).getByRole("button", { name: "Add Party games to favourites" }),
+    );
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Could not change the favourite",
+    );
+    await waitFor(() =>
+      expect(
+        within(partyRow).getByRole("button", { name: "Add Party games to favourites" }),
+      ).toHaveAttribute("aria-pressed", "false"),
+    );
+    expect(rowNames(dialog)).toEqual(["Party games", "Weekend"]);
+  });
+
+  it("shows no star button in the picker that adds a saved filter to a filter", async () => {
+    startServer({ savedFilters: [weekend, { ...party, isFavourite: true }] });
+    const editor = await openEditor();
+
+    await userEvent.click(within(editor).getByRole("button", { name: "Add to Main group" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add saved filter" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a saved filter" });
+
+    await within(dialog).findByText("Party games");
+    expect(rowNames(dialog)).toEqual(["Party games", "Weekend"]);
+    expect(within(dialog).queryByRole("button", { name: /favourites/ })).not.toBeInTheDocument();
+  });
+});

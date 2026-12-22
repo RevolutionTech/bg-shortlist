@@ -1,4 +1,5 @@
 import type { CriterionName, GroupNode } from "@bg-shortlist/server/filters/definition";
+import { StarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -49,6 +50,8 @@ export function SavedFilterPickerDialog({
   filters,
   isLoading,
   onPick,
+  onToggleFavourite,
+  favouriteFailed = false,
   onClose,
 }: {
   title: string;
@@ -56,6 +59,9 @@ export function SavedFilterPickerDialog({
   filters: SavedFilterSummary[];
   isLoading: boolean;
   onPick: (filter: SavedFilterSummary) => void;
+  /** When given, each row has a star button. Without it, a favourite shows a plain star. */
+  onToggleFavourite?: (filter: SavedFilterSummary) => void;
+  favouriteFailed?: boolean;
   onClose: () => void;
 }) {
   return (
@@ -69,16 +75,35 @@ export function SavedFilterPickerDialog({
         {!isLoading && filters.length === 0 && (
           <p className="text-sm text-muted-foreground">There are no saved filters to choose.</p>
         )}
+        {favouriteFailed && (
+          <p role="alert" className="text-sm text-destructive">
+            Could not change the favourite. Try again.
+          </p>
+        )}
         <ul className="flex flex-col gap-1.5">
           {filters.map((filter) => (
-            <li key={filter.id}>
+            <li key={filter.id} className="flex gap-1.5">
               <Button
                 variant="outline"
-                className="w-full justify-start"
+                className="min-w-0 flex-1 justify-start"
                 onClick={() => onPick(filter)}
               >
-                {filter.name}
+                {!onToggleFavourite && filter.isFavourite && (
+                  <StarIcon aria-hidden className="size-3.5 shrink-0 fill-current" />
+                )}
+                <span className="truncate">{filter.name}</span>
               </Button>
+              {onToggleFavourite && (
+                <Button
+                  variant="outline"
+                  className="size-10 shrink-0 sm:size-8"
+                  aria-label={`${filter.isFavourite ? "Remove" : "Add"} ${filter.name} ${filter.isFavourite ? "from" : "to"} favourites`}
+                  aria-pressed={filter.isFavourite}
+                  onClick={() => onToggleFavourite(filter)}
+                >
+                  <StarIcon aria-hidden className={filter.isFavourite ? "fill-current" : ""} />
+                </Button>
+              )}
             </li>
           ))}
         </ul>

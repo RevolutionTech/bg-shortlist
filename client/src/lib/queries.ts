@@ -68,6 +68,37 @@ export function useSavedFilters() {
   });
 }
 
+const byFavouriteThenName = (a: SavedFilterSummary, b: SavedFilterSummary) =>
+  Number(b.isFavourite) - Number(a.isFavourite) || a.name.localeCompare(b.name);
+
+/** Shows the star at once. The list goes back to the old state when the server refuses. */
+export function useSetFavourite() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const listKey = ["saved-filters"];
+  return useMutation({
+    mutationFn: async ({ id, favourite }: { id: string; favourite: boolean }) =>
+      readSuccess<SavedFilter>(
+        await api.api.filters[":id"].favourite.$put({ param: { id }, json: { favourite } }),
+      ),
+    onMutate: async ({ id, favourite }) => {
+      await queryClient.cancelQueries({ queryKey: listKey });
+      const before = queryClient.getQueryData<SavedFilterSummary[]>(listKey);
+      queryClient.setQueryData<SavedFilterSummary[]>(listKey, (filters) =>
+        filters
+          ?.map((filter) => (filter.id === id ? { ...filter, isFavourite: favourite } : filter))
+          .sort(byFavouriteThenName),
+      );
+      return { before };
+    },
+    onError: (_error, _input, context) => queryClient.setQueryData(listKey, context?.before),
+    onSettled: async (_data, _error, { id }) => {
+      await queryClient.invalidateQueries({ queryKey: listKey });
+      await queryClient.invalidateQueries({ queryKey: ["saved-filter", id] });
+    },
+  });
+}
+
 export function useSavedFilter(id: string | undefined) {
   const api = useApi();
   return useQuery({
