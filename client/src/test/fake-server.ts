@@ -5,7 +5,7 @@ import type {
   ShareParticipant,
   ShareView,
 } from "@/lib/participant-queries";
-import type { FilterOptions, FilterUsages, GameSummary } from "@/lib/queries";
+import type { FilterOptions, FilterUsages, GameSummary, SyncStatus } from "@/lib/queries";
 import type { ShortlistDetail, ShortlistGame, UpdateCheck } from "@/lib/shortlist-queries";
 import { type RecordedRequest, stubApi } from "./render-app";
 
@@ -138,6 +138,10 @@ export type FakeServerOptions = {
   countFor?: (body: { filter?: FilterDefinition; search?: string }) => number;
   /** The games that a search returns. The default is every game. */
   gamesFor?: (body: { filter?: FilterDefinition; search?: string }) => GameSummary[];
+  /** The answer of the sync status. The default is that no sync has run. */
+  syncStatus?: SyncStatus;
+  /** The game of a random pick. The default takes the matching games in turn. */
+  randomFor?: (matching: GameSummary[]) => GameSummary | null;
   options?: Partial<FilterOptions>;
   availableValues?: (body: {
     option: string;
@@ -238,6 +242,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     return null;
   }
 
+  let randomPickCount = 0;
   const options: FilterOptions = { ...EMPTY_OPTIONS, ...settings.options };
   const allGames = settings.games ?? [];
 
@@ -385,6 +390,9 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
 
     if (pathname === "/api/me")
       return Response.json({ id: "1", email: settings.email ?? "organizer@example.test" });
+    if (pathname === "/api/sync-status") {
+      return Response.json(settings.syncStatus ?? { lastSuccessfulSyncAt: null, jobs: [] });
+    }
     if (pathname === "/api/games/count") {
       const count = settings.countFor ? settings.countFor(body) : allGames.length;
       return Response.json({ count });
@@ -397,6 +405,13 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
         total: matching.length,
         games: matching.slice(offset, offset + limit),
       });
+    }
+    if (pathname === "/api/games/random") {
+      const matching = settings.gamesFor ? settings.gamesFor(body) : allGames;
+      const game = settings.randomFor
+        ? settings.randomFor(matching)
+        : (matching[randomPickCount++ % Math.max(matching.length, 1)] ?? null);
+      return Response.json({ game });
     }
     if (pathname === "/api/filter-options" && method === "GET") return Response.json(options);
     if (pathname === "/api/filter-options/available") {

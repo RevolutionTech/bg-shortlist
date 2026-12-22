@@ -2,7 +2,7 @@
 
 Board Game Shortlist helps one organizer pick board games for an event. The organizer builds a shortlist from filters on a BoardGameGeek (BGG) collection. Participants open a share link, join with a name, and mark the games they want to play.
 
-The organizer can search the games, build filters, and save them. The organizer can also make a shortlist from a filter, open it, share the link or QR code, and see the votes. The participant page comes in a later milestone.
+The organizer can search the games, build filters, and save them. The organizer can also make a shortlist from a filter, open it, share the link or QR code, and see the votes. Participants open the share link to join and mark games. The pages show the "Powered by BGG" logo, which needs the file `client/public/powered-by-bgg.svg` (from boardgamegeek.com/using_the_xml_api).
 
 ## Fixture schema
 
@@ -31,6 +31,8 @@ pnpm dev                     # client on http://localhost:5173, server on :3000
 
 `pnpm db:setup -- --generated` gives the app the size of the real data. Use it to check that the pages stay fast. The default `pnpm db:setup` loads only the small fixture data.
 
+`pnpm organizer:create-test` creates the test organizer with the fixed ID in `ORGANIZER_USER_ID` of `server/.env.example`. The server accepts only that user (see `docs/decisions/0003-access-model.md`). If the script says that the user exists with another ID, copy that ID into `ORGANIZER_USER_ID` in `server/.env`. In production, set `ORGANIZER_USER_ID` to the ID of the organizer in Supabase Auth. The server does not start without it.
+
 Sign in with the test email and password in `server/.env.example`. The `.env.example` files hold the public demo keys of local Supabase. Run `supabase status` to see them again.
 
 Local Supabase uses ports 54321 (API) and 54322 (database). Change them in `supabase/config.toml` if they clash with another program.
@@ -57,7 +59,7 @@ Setup scripts refuse to run on a host other than localhost.
 | `pnpm lint` / `pnpm lint:fix`    | Biome check                                         |
 | `pnpm typecheck`                 | TypeScript check                                    |
 | `pnpm test`                      | Unit and integration tests (needs local Supabase)   |
-| `pnpm test:e2e`                  | Browser tests                                       |
+| `pnpm test:e2e`                  | Browser tests in 3 browsers (see `e2e/README.md`)   |
 | `pnpm db:setup:perf`             | Rebuild the speed test database (about 5 seconds)   |
 | `pnpm test:perf`                 | Speed test of filters (needs `db:setup:perf`)       |
 | `pnpm db:start` / `pnpm db:stop` | Start and stop local Supabase                       |

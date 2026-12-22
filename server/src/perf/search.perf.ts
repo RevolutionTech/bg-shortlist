@@ -202,6 +202,20 @@ describe("filter speed on 20,000 games", () => {
     expect(Math.max(...times)).toBeLessThan(LIMIT_MILLISECONDS);
   });
 
+  it("picks a random game from the main filter in under one second", async () => {
+    const times: number[] = [];
+    const body = { filter: mainFilter };
+
+    await timeIn([], () => organizer.post("/api/games/random", body));
+    for (let run = 0; run < MEASURED_RUNS; run += 1) {
+      const response = await timeIn(times, () => organizer.post("/api/games/random", body));
+      expect((await organizer.readJson<{ game: unknown }>(response)).game).not.toBeNull();
+    }
+
+    console.log(`Random game: ${times.map((time) => `${Math.round(time)} ms`).join(", ")}`);
+    expect(Math.max(...times)).toBeLessThan(LIMIT_MILLISECONDS);
+  });
+
   it("prints the query plan for review", async () => {
     const filter = mainFilter;
 

@@ -11,7 +11,15 @@ export function createAppFromEnvironment(environment: NodeJS.ProcessEnv) {
     );
   }
 
+  const organizerUserId = environment.ORGANIZER_USER_ID;
+  if (!organizerUserId) {
+    throw new Error(
+      "ORGANIZER_USER_ID is not set. Set it to the ID of the organizer in Supabase Auth. For local development, copy server/.env.example to server/.env.",
+    );
+  }
+
   return createApp({
+    organizerUserId,
     db: createDatabase(databaseUrl),
     verifyAccessToken: createAccessTokenVerifierFromEnvironment(environment),
   });

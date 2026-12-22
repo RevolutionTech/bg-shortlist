@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AccessTokenVerifier } from "./auth/access-token";
+import { onlyOrganizerUser } from "./auth/only-organizer-user";
 import { createOrganizerOnly } from "./auth/organizer-only";
 import type { Database } from "./db/client";
 import { createFilterOptionsRoutes } from "./filter-options/routes";
@@ -9,14 +10,22 @@ import { createGamesRoutes } from "./games/routes";
 import { createSettingsRoutes } from "./settings/routes";
 import { createShortlistRoutes } from "./shortlists/organizer-routes";
 import { createParticipantRoutes } from "./shortlists/participant-routes";
+import { createSyncStatusRoutes } from "./sync-status/routes";
 
 export type AppDependencies = {
   db: Database;
   verifyAccessToken: AccessTokenVerifier;
+  /** The `sub` of the one user who is the organizer. Other users of the Supabase project are not. */
+  organizerUserId: string;
 };
 
 // Keep this module free of Node-only APIs so the same app can run on serverless runtimes.
-export function createApp({ db, verifyAccessToken }: AppDependencies) {
+export function createApp({
+  db,
+  verifyAccessToken: verifyAnyUser,
+  organizerUserId,
+}: AppDependencies) {
+  const verifyAccessToken = onlyOrganizerUser(verifyAnyUser, organizerUserId);
   const organizerOnly = createOrganizerOnly(verifyAccessToken);
 
   return new Hono()
@@ -38,6 +47,7 @@ export function createApp({ db, verifyAccessToken }: AppDependencies) {
     .route("/filter-options", createFilterOptionsRoutes({ db, verifyAccessToken }))
     .route("/settings", createSettingsRoutes({ db, verifyAccessToken }))
     .route("/shortlists", createShortlistRoutes({ db, verifyAccessToken }))
+    .route("/sync-status", createSyncStatusRoutes({ db, verifyAccessToken }))
     .route("/share", createParticipantRoutes({ db }));
 }
 

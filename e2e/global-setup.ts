@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { e2eDatabaseUrl } from "./environment";
+import { e2eDatabaseUrl, organizerUserId } from "./environment";
 
 export default function prepareE2eDatabase() {
   execFileSync("pnpm", ["--filter", "@bg-shortlist/server", "db:setup"], {
@@ -10,6 +10,7 @@ export default function prepareE2eDatabase() {
   });
   // Sign-in needs the organizer in local Supabase Auth. The script does nothing when it exists.
   execFileSync("pnpm", ["--filter", "@bg-shortlist/server", "organizer:create-test"], {
+    env: { ...process.env, ORGANIZER_USER_ID: organizerUserId },
     stdio: "inherit",
   });
 }

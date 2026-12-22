@@ -27,7 +27,7 @@ async function verticalCenter(locator: Locator) {
 }
 
 test.beforeEach(async ({ page, request }, testInfo) => {
-  test.skip(testInfo.project.name !== "phone", "The phone layout is the one under test.");
+  test.skip(!testInfo.project.name.endsWith("-phone"), "The phone layout is the one under test.");
   await resetOrganizerData(request);
   await signIn(page);
 });

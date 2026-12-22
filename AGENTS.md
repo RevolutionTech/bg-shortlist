@@ -19,7 +19,9 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/routes/index.tsx`: the games page. The search text, sort, filter and loaded saved filter are search params in the address. `src/games/search-params.ts` validates them.
   - `src/filters/`: pure filter logic with unit tests. `tree.ts` (tree changes by path), `summary.ts` (plain text of a filter), `chips.ts`, `criteria.ts` (labels). It imports the Zod schema from `server/src/filters/definition.ts`. Do not copy the schema.
   - `src/components/shortlists/`: the shortlists list, the shortlist page and its dialogs. `src/lib/shortlist-queries.ts` has their hooks. `src/components/app-shell.tsx` is the header with the navigation and the account menu.
-  - `src/components/games/`: the games page (list, chips, sort, views). `src/components/filter/`: the filter editor, one sheet per criterion (`criterion-forms.tsx`), the value picker, and the saved filter dialogs.
+  - `src/components/games/`: the games page (list, chips, sort, views, the random game dialog).
+  - `src/components/sync-status-dialog.tsx`: the sync status dialog and the relative time text of the account menu. `src/components/bgg-attribution.tsx`: the "Powered by BGG" footer. The root route shows it on every page. The logo file `client/public/powered-by-bgg.svg` comes from boardgamegeek.com/using_the_xml_api.
+  - `src/components/filter/`: the filter editor, one sheet per criterion (`criterion-forms.tsx`), the value picker, and the saved filter dialogs.
   - `src/routes/s/$shareToken.tsx`: the participant page (no sign-in, no organizer navigation). `src/components/participant/` has the page, the name form and the game cards. `src/lib/participant-queries.ts` has its hooks (they send `X-Device-Token`). `src/participant/local-participant.ts` keeps the device token, name and color in local storage. `share-search-params.ts` and `sort-games.ts` are the sort in the address and in the browser.
   - `src/test/fake-server.ts`: a fake of the server at the fetch boundary for component tests.
 - `server/`: Hono API server. All routes are under `/api`.
@@ -30,15 +32,16 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/db/roles.ts`: `asOrganizer` and `asAnon`. Every database call for a request goes through one of them.
   - `src/db/local-setup.ts`: builds a local database from `fixtures/` and the migrations.
   - `src/filters/`: the filter engine. `definition.ts` is the Zod schema of a filter (no Node APIs, so the client can import it). `compile.ts` turns a filter into SQL. `resolve-references.ts` replaces saved filter references. `saved-filters.ts` and `routes.ts` are the `/api/filters` API.
-  - `src/games/`: `/api/games/count` and `/api/games/search`.
   - `src/perf/`: data generator and speed test for `pnpm test:perf`.
-  - `src/games/`: `/api/games/count` and `/api/games/search` (with the `search` text). `sorts.ts` is shared with the client.
+  - `src/games/`: `/api/games/count`, `/api/games/search` (with the `search` text) and `/api/games/random` (one game from all results). `sorts.ts` is shared with the client.
   - `src/filter-options/`: `/api/filter-options` (values to pick from) and `/api/filter-options/available` (values that give results).
   - `src/settings/`: `/api/settings/chips`.
+  - `src/sync-status/`: `/api/sync-status`. It reads `bgg.sync_runs` of where-to-play. `sync-status.ts` has the rules of success and failure.
+  - `src/auth/only-organizer-user.ts`: accepts a token only when its `sub` is `organizerUserId`. `createApp` wraps the token check with it, so every organizer route gets it.
   - `src/shortlists/`: `participant-routes.ts` calls only the functions in `bg_shortlist_api`. `organizer-routes.ts` is the organizer API (`shortlist-service.ts`, `shortlist-update.ts`). Organizer routes are at `/api/shortlists` and check the token for the whole group. Participant routes are at `/api/share/:shareToken`. See `docs/decisions/0006-shortlists.md`.
   - `drizzle/`: SQL migrations. Do not edit `drizzle/meta/`. Triggers, grants and functions are custom migrations (`pnpm db:generate --custom --name <name>`).
   - `src/test/`: integration tests and their helpers. They run on the `bg_shortlist_test` database. `organizer-client.ts` builds filters and calls the API as the organizer.
-- `e2e/`: Playwright tests. See `e2e/README.md`.
+- `e2e/`: Playwright tests in Chromium, Firefox and WebKit, on a phone and on a desktop. See `e2e/README.md`.
 - `fixtures/`: test setup. `schema.sql` copies the tables of where-to-play that this app uses. `data.sql` is small, hand-written data. Neither file is a migration. Neither runs against production.
 - `supabase/config.toml`: local Supabase stack. Do not add `supabase/migrations` or `seed.sql`. Drizzle owns migrations.
 - `docs/decisions/`: decision records.
@@ -46,6 +49,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
 ## Rules
 
 - Never connect to the production database from a script, a test, or a command.
+- The server needs `ORGANIZER_USER_ID`. `createApp` takes it as `organizerUserId`. Entry points read it from the environment and fail at startup when it is missing.
 - Never change the `bgg` or `where_to_play` schema from this repo. Ask the person to coordinate it with the where-to-play repo.
 - When where-to-play changes a table that this app uses, update `fixtures/schema.sql`.
 - A new filter criterion needs: a Zod type in `definition.ts`, SQL in `compile.ts` that is never NULL, fixture games, and a test. Never put request text in SQL. Use parameters.
@@ -68,7 +72,8 @@ pnpm dev                  # client on :5173 and server on :3000
 pnpm build                # production build
 pnpm typecheck            # TypeScript check of all packages
 pnpm test                 # Vitest in all packages (server tests need local Supabase)
-pnpm test:e2e             # Playwright tests (see e2e/README.md)
+pnpm --filter @bg-shortlist/e2e exec playwright install chromium firefox webkit  # once
+pnpm test:e2e             # Playwright tests, 6 projects (see e2e/README.md)
 pnpm db:setup:perf        # (re)build the speed test database (20,000 games)
 pnpm test:perf            # speed test of filters (needs db:setup:perf)
 pnpm lint                 # Biome check (use lint:fix to auto-fix)

@@ -184,3 +184,23 @@ export async function searchGames(transaction: Transaction, options: SearchOptio
   const games = rows.map(toGameSummary);
   return { total: totalRow?.total ?? 0, games };
 }
+
+/**
+ * Picks one game from all matches, not from a page. Only the picked row gets the joins of the
+ * summary, so the cost is that of the filter plus a sort of one random number per match.
+ */
+export async function pickRandomGame(
+  transaction: Transaction,
+  filter: FilterDefinition | undefined,
+  search?: string,
+) {
+  const { context, where } = await compileWhereFor(transaction, filter, search);
+  const [row] = await transaction.execute<GameSummaryRow>(sql`
+    select ${GAME_SUMMARY_COLUMNS}
+    from (
+      select g.* from bgg.games g where ${where} order by random() limit 1
+    ) g
+    ${gameSummaryJoins(context)}
+  `);
+  return row ? toGameSummary(row) : null;
+}
