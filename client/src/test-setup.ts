@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// The first render of a route loads its code-split chunk, which can take over a second on a slow CI runner.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom does not implement scrollTo, and the router calls it on navigation.
 window.scrollTo = () => {};
