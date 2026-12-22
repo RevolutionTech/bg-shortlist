@@ -22,9 +22,12 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/db/schema.ts`: Drizzle schema for `bg_shortlist` only. Never declare `bgg` or `where_to_play` tables here.
   - `src/db/roles.ts`: `asOrganizer` and `asAnon`. Every database call for a request goes through one of them.
   - `src/db/local-setup.ts`: builds a local database from `fixtures/` and the migrations.
+  - `src/filters/`: the filter engine. `definition.ts` is the Zod schema of a filter (no Node APIs, so the client can import it). `compile.ts` turns a filter into SQL. `resolve-references.ts` replaces saved filter references. `saved-filters.ts` and `routes.ts` are the `/api/filters` API.
+  - `src/games/`: `/api/games/count` and `/api/games/search`.
+  - `src/perf/`: data generator and speed test for `pnpm test:perf`.
   - `src/shortlists/`: participant routes. They only call the functions in `bg_shortlist_api`.
   - `drizzle/`: SQL migrations. Do not edit `drizzle/meta/`. Triggers, grants and functions are custom migrations (`pnpm db:generate --custom --name <name>`).
-  - `src/test/`: integration tests and their helpers. They run on the `bg_shortlist_test` database.
+  - `src/test/`: integration tests and their helpers. They run on the `bg_shortlist_test` database. `organizer-client.ts` builds filters and calls the API as the organizer.
 - `e2e/`: Playwright tests. See `e2e/README.md`.
 - `fixtures/`: test setup. `schema.sql` copies the tables of where-to-play that this app uses. `data.sql` is small, hand-written data. Neither file is a migration. Neither runs against production.
 - `supabase/config.toml`: local Supabase stack. Do not add `supabase/migrations` or `seed.sql`. Drizzle owns migrations.
@@ -35,6 +38,8 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
 - Never connect to the production database from a script, a test, or a command.
 - Never change the `bgg` or `where_to_play` schema from this repo. Ask the person to coordinate it with the where-to-play repo.
 - When where-to-play changes a table that this app uses, update `fixtures/schema.sql`.
+- A new filter criterion needs: a Zod type in `definition.ts`, SQL in `compile.ts` that is never NULL, fixture games, and a test. Never put request text in SQL. Use parameters.
+- Do not add an index to a `bgg` table for the filters. `fixtures/schema.sql` has the indexes of production. Report a slow query instead.
 - A new `bg_shortlist` table needs: row level security, one policy for `authenticated`, and a `grant` to `authenticated`. `anon` gets nothing.
 - A new function in `bg_shortlist_api` must be `security definer`, set `search_path = ''`, revoke `execute` from `public`, and grant it to `anon` and `authenticated`. A test checks this.
 - The browser never talks to the database. Participants call the server, and the server calls the functions as `anon`.
@@ -53,6 +58,8 @@ pnpm build                # production build
 pnpm typecheck            # TypeScript check of all packages
 pnpm test                 # Vitest in all packages (server tests need local Supabase)
 pnpm test:e2e             # Playwright tests (see e2e/README.md)
+pnpm db:setup:perf        # (re)build the speed test database (20,000 games)
+pnpm test:perf            # speed test of filters (needs db:setup:perf)
 pnpm lint                 # Biome check (use lint:fix to auto-fix)
 pnpm db:generate          # generate a migration from changes to src/db/schema.ts
 pnpm db:stop              # stop local Supabase

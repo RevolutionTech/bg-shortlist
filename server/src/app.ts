@@ -3,6 +3,8 @@ import { Hono } from "hono";
 import type { AccessTokenVerifier } from "./auth/access-token";
 import { createOrganizerOnly } from "./auth/organizer-only";
 import type { Database } from "./db/client";
+import { createFilterRoutes } from "./filters/routes";
+import { createGamesRoutes } from "./games/routes";
 import { createParticipantRoutes } from "./shortlists/participant-routes";
 
 export type AppDependencies = {
@@ -28,6 +30,8 @@ export function createApp({ db, verifyAccessToken }: AppDependencies) {
       const { sub, email } = c.get("organizerClaims");
       return c.json({ id: sub, email: email ?? null }, 200);
     })
+    .route("/games", createGamesRoutes({ db, verifyAccessToken }))
+    .route("/filters", createFilterRoutes({ db, verifyAccessToken }))
     .route("/shortlists", createParticipantRoutes({ db }));
 }
 

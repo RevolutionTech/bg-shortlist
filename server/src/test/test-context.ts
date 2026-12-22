@@ -30,8 +30,8 @@ export function newDeviceToken() {
 }
 
 /** A database, an app that trusts a key pair made for this test run, and seed helpers. */
-export async function createTestContext() {
-  const db = createDatabase(testDatabaseUrl());
+export async function createTestContext(options: { databaseUrl?: string } = {}) {
+  const db = createDatabase(options.databaseUrl ?? testDatabaseUrl());
   const organizerKeys = await generateKeyPair("ES256");
   const strangerKeys = await generateKeyPair("ES256");
   const publicJwk: JWK = { ...(await exportJWK(organizerKeys.publicKey)), kid: "test-key" };

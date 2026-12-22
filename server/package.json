@@ -16,14 +16,18 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:setup": "tsx --env-file-if-exists=.env scripts/db-setup.ts",
+    "db:setup:perf": "tsx --env-file-if-exists=.env scripts/db-setup-perf.ts",
+    "test:perf": "vitest run --config vitest.perf.config.ts",
     "organizer:create-test": "tsx --env-file-if-exists=.env scripts/create-test-organizer.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.6",
+    "@hono/zod-validator": "^0.9.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.16",
     "jose": "^6.1.0",
-    "postgres": "^4.1.0"
+    "postgres": "^4.1.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -11,6 +11,7 @@ jobs:
     env:
       # The local Supabase stack uses these public demo values.
       TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/bg_shortlist_test
+      PERF_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/bg_shortlist_perf
       SUPABASE_URL: http://127.0.0.1:54321
     steps:
       - uses: actions/checkout@v7
@@ -29,4 +30,6 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm db:setup:perf
+      - run: pnpm test:perf
       - run: pnpm build

@@ -29,6 +29,20 @@
       "when": 1797819124963,
       "tag": "0003_participant_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797822782205,
+      "tag": "0004_filter_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797822860455,
+      "tag": "0005_organizer_can_read_shortlist_phase",
+      "breakpoints": true
     }
   ]
 }

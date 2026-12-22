@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { PARTICIPANT_COLORS } from "./palette";
@@ -44,6 +45,8 @@ export const settings = bgShortlist
       sufficientVotes: integer("sufficient_votes").notNull().default(5),
       chipCriteria: jsonb("chip_criteria").notNull().default(sql`'[]'::jsonb`),
       timeZone: text("time_zone").notNull().default("America/Los_Angeles"),
+      // The BGG account whose collection, plays and tags the filters read.
+      bggUsername: text("bgg_username").notNull().default("LucasConnors"),
     },
     (table) => [
       check("settings_single_row", sql`${table.id}`),
@@ -66,7 +69,14 @@ export const savedFilters = bgShortlist
         .notNull()
         .defaultNow(),
     },
-    () => [allowAuthenticated("saved_filters")],
+    (table) => [
+      uniqueIndex("saved_filters_name_unique").on(sql`lower(btrim(${table.name}))`),
+      check(
+        "saved_filters_name_1_to_100",
+        sql`char_length(btrim(${table.name})) between 1 and 100`,
+      ),
+      allowAuthenticated("saved_filters"),
+    ],
   )
   .enableRLS();
 
