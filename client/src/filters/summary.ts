@@ -79,6 +79,8 @@ function playersText(players: Extract<CriterionNode, { criterion: "playCount" }>
 
 function playedOnText(range: Extract<CriterionNode, { criterion: "playCount" }>["playedOn"]) {
   if (!range) return null;
+  if ("type" in range)
+    return range.days === 1 ? "in the last day" : `in the last ${range.days} days`;
   if (range.from !== undefined && range.to !== undefined)
     return `from ${range.from} to ${range.to}`;
   return range.from !== undefined ? `since ${range.from}` : `until ${range.to}`;

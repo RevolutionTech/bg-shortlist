@@ -225,6 +225,23 @@ describe("text of a criterion", () => {
     ).toBe("Played, from 2025-01-01 to 2025-06-30");
   });
 
+  it("says the last days that a play count applies to", () => {
+    const playedLast = (days: number) =>
+      describeCriterion(
+        {
+          kind: "criterion",
+          not: false,
+          criterion: "playCount",
+          match: { type: "played" },
+          playedOn: { type: "last", days },
+        },
+        names,
+      );
+
+    expect(playedLast(30)).toBe("Played, in the last 30 days");
+    expect(playedLast(1)).toBe("Played, in the last day");
+  });
+
   it("says every subfilter of a play count in one text", () => {
     expect(
       describeCriterion(

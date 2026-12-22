@@ -524,6 +524,9 @@ function PlayLocationFields({
   return <ValuePicker noun="play locations" items={items} selected={values} onChange={setValues} />;
 }
 
+const RELATIVE_DAY_PRESETS = [7, 30, 90, 365];
+const DEFAULT_RELATIVE_DAYS = 30;
+
 function PlayedOnFields({
   initial,
   onChange,
@@ -531,33 +534,77 @@ function PlayedOnFields({
   initial: PlayedOnRange | undefined;
   onChange: (range: PlayedOnRange | null) => void;
 }) {
-  const [from, setFrom] = useState(initial?.from ?? "");
-  const [to, setTo] = useState(initial?.to ?? "");
+  const initialAbsolute = initial && !("type" in initial) ? initial : undefined;
+  const [mode, setMode] = useState<"relative" | "absolute">(
+    initialAbsolute ? "absolute" : "relative",
+  );
+  const initialDays = initial && "type" in initial ? initial.days : DEFAULT_RELATIVE_DAYS;
+  const [days, setDays] = useState(initialDays);
+  const [from, setFrom] = useState(initialAbsolute?.from ?? "");
+  const [to, setTo] = useState(initialAbsolute?.to ?? "");
   const fromId = useId();
   const toId = useId();
   const isBackwards = from !== "" && to !== "" && from > to;
-  const problem = isBackwards
-    ? "“From” must not be after “to”."
-    : from === "" && to === ""
-      ? "Choose a “from” date, a “to” date, or both."
-      : null;
+  const problem =
+    mode === "relative"
+      ? null
+      : isBackwards
+        ? "“From” must not be after “to”."
+        : from === "" && to === ""
+          ? "Choose a “from” date, a “to” date, or both."
+          : null;
+  const dayOptions = RELATIVE_DAY_PRESETS.includes(initialDays)
+    ? RELATIVE_DAY_PRESETS
+    : [...RELATIVE_DAY_PRESETS, initialDays].sort((first, second) => first - second);
   useReportCriterion<PlayedOnRange>(
-    problem ? null : { ...(from && { from }), ...(to && { to }) },
+    mode === "relative"
+      ? { type: "last", days }
+      : problem
+        ? null
+        : { ...(from && { from }), ...(to && { to }) },
     onChange,
   );
   return (
     <>
-      <div className="flex flex-wrap gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Label htmlFor={fromId}>From date</Label>
-          <Input id={fromId} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Label htmlFor={toId}>To date</Label>
-          <Input id={toId} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </div>
-      </div>
-      {problem && <p className="text-sm text-destructive">{problem}</p>}
+      <ChoiceField
+        legend="Dates"
+        value={mode}
+        onChange={setMode}
+        choices={[
+          { value: "relative", label: "Relative" },
+          { value: "absolute", label: "Between dates" },
+        ]}
+      />
+      {mode === "relative" ? (
+        <ChoiceField
+          legend="Period"
+          value={String(days)}
+          onChange={(value) => setDays(Number(value))}
+          choices={dayOptions.map((option) => ({
+            value: String(option),
+            label: option === 1 ? "Last day" : `Last ${option} days`,
+          }))}
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Label htmlFor={fromId}>From date</Label>
+              <Input
+                id={fromId}
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Label htmlFor={toId}>To date</Label>
+              <Input id={toId} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            </div>
+          </div>
+          {problem && <p className="text-sm text-destructive">{problem}</p>}
+        </>
+      )}
     </>
   );
 }

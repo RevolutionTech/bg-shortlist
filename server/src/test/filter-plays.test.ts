@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { CriterionNode } from "../filters/definition";
 import {
   createOrganizerClient,
@@ -148,6 +149,79 @@ describe("play count with a date range", () => {
     expect(await countedBy({ match: played, playedOn: { from: "2000-01-01" } })).not.toContain(
       900408,
     );
+  });
+});
+
+describe("play count in the last days", () => {
+  const FIRST_PLAY_ID = 990_001;
+  const LAST_PLAY_ID = 990_004;
+
+  // Game 900405 has no plays in the fixtures. The dates are relative to today in the time zone
+  // of the settings, which is what the filter uses.
+  async function addPlayDaysAgo(playId: number, daysAgo: number | null) {
+    await context.db.execute(sql`
+      insert into bgg.plays (play_id, username, bgg_id, played_on, quantity)
+      select ${playId}, s.bgg_username, 900405,
+        case when ${daysAgo}::integer is null then null
+          else (now() at time zone s.time_zone)::date - ${daysAgo}::integer end,
+        1
+      from bg_shortlist.settings s`);
+  }
+
+  afterEach(async () => {
+    await context.db.execute(
+      sql`delete from bgg.plays where play_id between ${FIRST_PLAY_ID} and ${LAST_PLAY_ID}`,
+    );
+  });
+
+  it("counts only the plays in the last days, and not older plays or plays with no date", async () => {
+    await addPlayDaysAgo(990_001, 10);
+    await addPlayDaysAgo(990_002, 40);
+    await addPlayDaysAgo(990_003, null);
+
+    expect(await countedBy({ match: played, playedOn: { type: "last", days: 30 } })).toEqual([
+      900405,
+    ]);
+    expect(await countedBy({ match: played, playedOn: { type: "last", days: 7 } })).toEqual([]);
+    expect(
+      await countedBy({
+        match: { type: "equals", count: 1 },
+        playedOn: { type: "last", days: 30 },
+      }),
+    ).toContain(900405);
+    expect(
+      await countedBy({
+        match: { type: "equals", count: 2 },
+        playedOn: { type: "last", days: 60 },
+      }),
+    ).toContain(900405);
+  });
+
+  it("counts today as the first day and the day N days ago as outside the period", async () => {
+    await addPlayDaysAgo(990_001, 0);
+    await addPlayDaysAgo(990_002, 30);
+
+    expect(await countedBy({ match: played, playedOn: { type: "last", days: 30 } })).toEqual([
+      900405,
+    ]);
+    expect(
+      await countedBy({
+        match: { type: "equals", count: 1 },
+        playedOn: { type: "last", days: 30 },
+      }),
+    ).toContain(900405);
+    expect(
+      await countedBy({
+        match: { type: "equals", count: 2 },
+        playedOn: { type: "last", days: 31 },
+      }),
+    ).toContain(900405);
+  });
+
+  it("does not count a play in the future", async () => {
+    await addPlayDaysAgo(990_001, -3);
+
+    expect(await countedBy({ match: played, playedOn: { type: "last", days: 30 } })).toEqual([]);
   });
 });
 
