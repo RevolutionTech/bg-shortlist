@@ -28,7 +28,14 @@ function PageFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-3 pb-10">
       <header className="sticky top-0 z-10 -mx-3 border-b bg-background px-3 py-2">
-        <p className="text-base font-semibold md:text-lg">BG Shortlist</p>
+        <p className="flex items-center gap-2 text-base font-semibold md:text-lg">
+          <img
+            src="/logo.png"
+            alt=""
+            className="size-7 shrink-0 dark:rounded-md dark:bg-white dark:p-0.5"
+          />
+          BG Shortlist
+        </p>
       </header>
       {children}
     </div>

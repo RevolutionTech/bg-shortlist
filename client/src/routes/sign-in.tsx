@@ -36,8 +36,13 @@ function SignInPage() {
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-4 px-4 py-10">
       <Card>
-        <CardHeader>
-          <h1 className="text-lg font-semibold">Sign in</h1>
+        <CardHeader className="flex flex-col gap-3">
+          <img
+            src="/logo.png"
+            alt=""
+            className="mx-auto size-24 dark:rounded-xl dark:bg-white dark:p-1.5"
+          />
+          <h1 className="self-center text-lg font-semibold">Sign in</h1>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
