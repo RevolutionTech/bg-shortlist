@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import type { Database } from "../db/client";
 import { PARTICIPANT_COLORS, type ParticipantColor } from "../db/palette";
-import { getShortlist, joinShortlist, renameParticipant, setInterest } from "./participant-api";
+import { getShortlist, joinShortlist, renameParticipant, setVote } from "./participant-api";
 
 const MAX_NAME_LENGTH = 40;
 const DEVICE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
@@ -71,17 +71,17 @@ const joinBodyValidator = validator("json", async (body: unknown, c) => {
   return { name, preferredColor: rawColor as ParticipantColor } as JoinBody;
 });
 
-const interestValidator = validator("json", (body: unknown, c) => {
-  const interested = (body as { interested?: unknown })?.interested;
-  if (typeof interested !== "boolean") {
-    return c.json({ error: "Send interested as true or false." as const }, 400);
+const voteValidator = validator("json", (body: unknown, c) => {
+  const vote = (body as { vote?: unknown } | null)?.vote;
+  if (vote !== 1 && vote !== -1 && vote !== null) {
+    return c.json({ error: "Send vote as 1, -1 or null." as const }, 400);
   }
-  return { interested };
+  return { vote: vote as 1 | -1 | null };
 });
 
 // One validator for all path parameters of the route: when a route has two validators for the
 // same target, only the last one's result reaches the handler.
-const interestParamsValidator = validator("param", (params, c) => {
+const voteParamsValidator = validator("param", (params, c) => {
   const shareToken = params.shareToken ?? "";
   if (!SHARE_TOKEN_PATTERN.test(shareToken)) {
     return c.json({ error: "Shortlist not found." as const }, 404);
@@ -136,16 +136,16 @@ export function createParticipantRoutes({ db }: ParticipantRoutesDependencies) {
       },
     )
     .put(
-      "/:shareToken/interests/:bggId",
-      interestParamsValidator,
+      "/:shareToken/games/:bggId/vote",
+      voteParamsValidator,
       requiredDeviceTokenValidator,
-      interestValidator,
+      voteValidator,
       async (c) => {
         const { shareToken, bggId } = c.req.valid("param");
         const deviceToken = c.req.valid("header")["x-device-token"];
-        const { interested } = c.req.valid("json");
-        const changed = await setInterest(db, shareToken, deviceToken, bggId, interested);
-        return changed ? c.json({ interested }, 200) : c.json(NOT_FOUND, 404);
+        const { vote } = c.req.valid("json");
+        const changed = await setVote(db, shareToken, deviceToken, bggId, vote);
+        return changed ? c.json({ vote }, 200) : c.json(NOT_FOUND, 404);
       },
     );
 }

@@ -109,7 +109,7 @@ export function shortlistHelpers(context: TestContext, organizer: OrganizerClien
     if (response.status !== 204) throw new Error(`Open answered ${response.status}`);
   }
 
-  /** A participant joins through the public routes and marks the games. */
+  /** A participant joins through the public routes and gives a thumbs up to the games. */
   async function joinAndMark(shareToken: string, name: string, bggIds: number[]) {
     const deviceToken = newDeviceToken();
     const joined = await context.request(`/api/share/${shareToken}/participant`, {
@@ -119,12 +119,32 @@ export function shortlistHelpers(context: TestContext, organizer: OrganizerClien
     });
     if (joined.status !== 200) throw new Error(`Join answered ${joined.status}`);
     for (const bggId of bggIds) {
-      const marked = await context.request(`/api/share/${shareToken}/interests/${bggId}`, {
+      const marked = await context.request(`/api/share/${shareToken}/games/${bggId}/vote`, {
         method: "PUT",
         deviceToken,
-        body: { interested: true },
+        body: { vote: 1 },
       });
-      if (marked.status !== 200) throw new Error(`Marking ${bggId} answered ${marked.status}`);
+      if (marked.status !== 200) throw new Error(`Voting on ${bggId} answered ${marked.status}`);
+    }
+    return deviceToken;
+  }
+
+  /** A participant joins through the public routes and gives each game a vote. */
+  async function joinAndVote(shareToken: string, name: string, votes: Record<number, 1 | -1>) {
+    const deviceToken = newDeviceToken();
+    const joined = await context.request(`/api/share/${shareToken}/participant`, {
+      method: "POST",
+      deviceToken,
+      body: { name },
+    });
+    if (joined.status !== 200) throw new Error(`Join answered ${joined.status}`);
+    for (const [bggId, vote] of Object.entries(votes)) {
+      const voted = await context.request(`/api/share/${shareToken}/games/${bggId}/vote`, {
+        method: "PUT",
+        deviceToken,
+        body: { vote },
+      });
+      if (voted.status !== 200) throw new Error(`Voting on ${bggId} answered ${voted.status}`);
     }
     return deviceToken;
   }
@@ -150,6 +170,7 @@ export function shortlistHelpers(context: TestContext, organizer: OrganizerClien
     createSavedFilter,
     open,
     joinAndMark,
+    joinAndVote,
     readDetail,
     activeGameIds,
     makePast,
@@ -171,8 +192,11 @@ export type DetailBody = {
     bggId: number;
     name: string;
     addedBy: "filter" | "organizer";
-    votes: number;
-    voters: { participantId: string; name: string; color: string }[];
+    upCount: number;
+    downCount: number;
+    score: number;
+    upVoters: { participantId: string; name: string; color: string }[];
+    downVoters: { participantId: string; name: string; color: string }[];
   }[];
   participants: { id: string; name: string; color: string; responded: boolean }[];
 };

@@ -78,6 +78,20 @@
       "when": 1797910720180,
       "tag": "0010_favourite_keeps_updated_at",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797911291472,
+      "tag": "0011_interests_become_votes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797911303217,
+      "tag": "0012_thumbs_vote_functions",
+      "breakpoints": true
     }
   ]
 }

@@ -80,12 +80,16 @@ export async function openShortlistViaApi({ request, headers }: ApiClient, id: s
   expect((await request.post(`${api}/shortlists/${id}/open`, { headers })).status()).toBe(204);
 }
 
-/** A participant joins through the public routes, as the share page will, and marks games. */
+/**
+ * A participant joins through the public routes, as the share page will, and gives a thumbs up
+ * to some games and a thumbs down to others.
+ */
 export async function joinViaApi(
   request: APIRequestContext,
   shareToken: string,
   name: string,
-  bggIds: number[],
+  thumbsUp: number[],
+  thumbsDown: number[] = [],
 ) {
   const deviceToken = `${name.replaceAll(/\W/g, "")}${"x".repeat(40)}`.slice(0, 64);
   const headers = { "X-Device-Token": deviceToken };
@@ -94,12 +98,16 @@ export async function joinViaApi(
     data: { name },
   });
   expect(joined.status()).toBe(200);
-  for (const bggId of bggIds) {
-    const marked = await request.put(`${api}/share/${shareToken}/interests/${bggId}`, {
+  const votes = [
+    ...thumbsUp.map((bggId) => ({ bggId, vote: 1 })),
+    ...thumbsDown.map((bggId) => ({ bggId, vote: -1 })),
+  ];
+  for (const { bggId, vote } of votes) {
+    const voted = await request.put(`${api}/share/${shareToken}/games/${bggId}/vote`, {
       headers,
-      data: { interested: true },
+      data: { vote },
     });
-    expect(marked.status()).toBe(200);
+    expect(voted.status()).toBe(200);
   }
 }
 

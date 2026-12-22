@@ -124,7 +124,13 @@ test("the shortlist pages do not scroll sideways", async ({ page, request }) => 
     { filter: yearFilter(2010) },
   );
   await openShortlistViaApi(organizer, created.id);
-  await joinViaApi(request, created.shareToken, "Bartholomew-Alexandria Longname", [900101]);
+  await joinViaApi(
+    request,
+    created.shareToken,
+    "Bartholomew-Alexandria Longname",
+    [900101],
+    [900111],
+  );
   await joinViaApi(request, created.shareToken, "Sam", [900101, 900111]);
 
   await page.goto("/shortlists");

@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asOrganizer } from "../db/roles";
-import { interests, participants, savedFilters, shortlistGames, shortlists } from "../db/schema";
+import { participants, savedFilters, shortlistGames, shortlists, votes } from "../db/schema";
 import { CHECK_VIOLATION, postgresErrorCodeOf } from "./postgres-error";
 import {
   CARCASSONNE,
@@ -90,7 +90,7 @@ describe("deleting a shortlist", () => {
   ];
 
   for (const { label, seed } of states) {
-    it(`removes a ${label} shortlist with its games, participants and interests`, async () => {
+    it(`removes a ${label} shortlist with its games, participants and votes`, async () => {
       const shortlist = await context.seedShortlist({
         ...seed,
         games: [{ bggId: CATAN }, { bggId: CARCASSONNE }],
@@ -99,7 +99,7 @@ describe("deleting a shortlist", () => {
         name: "Sam",
         color: "red",
       });
-      await context.seedInterest(participant.id, CATAN);
+      await context.seedVote(participant.id, CATAN);
       const survivor = await context.seedShortlist({ games: [{ bggId: CATAN }] });
 
       await asOrganizer(context.db, ORGANIZER_CLAIMS, (tx) =>
@@ -110,7 +110,7 @@ describe("deleting a shortlist", () => {
         survivor.id,
       ]);
       expect(await context.db.select().from(participants)).toHaveLength(0);
-      expect(await context.db.select().from(interests)).toHaveLength(0);
+      expect(await context.db.select().from(votes)).toHaveLength(0);
       expect(
         (await context.db.select().from(shortlistGames)).map((row) => row.shortlistId),
       ).toEqual([survivor.id]);

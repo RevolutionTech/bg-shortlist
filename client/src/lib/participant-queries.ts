@@ -90,42 +90,53 @@ export function useRenameParticipant(shareToken: string, deviceToken: string) {
   });
 }
 
-function withMyInterest(view: ShareView, bggId: number, interested: boolean): ShareView {
+export type MyVote = 1 | -1 | null;
+
+function withMyVote(view: ShareView, bggId: number, vote: MyVote): ShareView {
   if (view.status === "draft" || !view.me) return view;
-  const myId = view.me.id;
-  const others = view.interests.filter(
-    (interest) => !(interest.participant_id === myId && interest.bgg_id === bggId),
-  );
+  const me = view.me;
   return {
     ...view,
-    interests: interested ? [...others, { participant_id: myId, bgg_id: bggId }] : others,
+    games: view.games.map((game) => {
+      if (game.bgg_id !== bggId) return game;
+      const hadUp = game.my_vote === 1;
+      const hadDown = game.my_vote === -1;
+      const otherVoters = game.up_voters.filter((voter) => voter.id !== me.id);
+      return {
+        ...game,
+        my_vote: vote,
+        up_count: game.up_count - (hadUp ? 1 : 0) + (vote === 1 ? 1 : 0),
+        down_count: game.down_count - (hadDown ? 1 : 0) + (vote === -1 ? 1 : 0),
+        up_voters: vote === 1 ? [...otherVoters, me] : otherVoters,
+      };
+    }),
   };
 }
 
-/** Marks or unmarks a game. The page shows the change at once and undoes it when the call fails. */
-export function useSetInterest(shareToken: string, deviceToken: string) {
+/** Gives, changes or clears a vote. The page shows the change at once and undoes it when the call fails. */
+export function useSetVote(shareToken: string, deviceToken: string) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const change = (bggId: number, interested: boolean) =>
+  const change = (bggId: number, vote: MyVote) =>
     queryClient.setQueryData<ShareView>(shareKey(shareToken), (view) =>
-      view ? withMyInterest(view, bggId, interested) : view,
+      view ? withMyVote(view, bggId, vote) : view,
     );
   return useMutation({
-    mutationFn: async (input: { bggId: number; interested: boolean }) =>
+    mutationFn: async (input: { bggId: number; vote: MyVote; previousVote: MyVote }) =>
       readSuccess(
-        await api.api.share[":shareToken"].interests[":bggId"].$put({
+        await api.api.share[":shareToken"].games[":bggId"].vote.$put({
           param: { shareToken, bggId: String(input.bggId) },
           header: deviceHeader(deviceToken),
-          json: { interested: input.interested },
+          json: { vote: input.vote },
         }),
       ),
-    onMutate: async ({ bggId, interested }) => {
-      // A refetch that is on its way would bring back the old marks.
+    onMutate: async ({ bggId, vote }) => {
+      // A refetch that is on its way would bring back the old votes.
       await queryClient.cancelQueries({ queryKey: shareKey(shareToken) });
-      change(bggId, interested);
+      change(bggId, vote);
     },
-    // Undo only this change, so a second mark that is still in flight stays.
-    onError: (_error, { bggId, interested }) => change(bggId, !interested),
+    // Undo only this change, so a second vote that is still in flight stays.
+    onError: (_error, { bggId, previousVote }) => change(bggId, previousVote),
     onSettled: () => queryClient.invalidateQueries({ queryKey: shareKey(shareToken) }),
   });
 }

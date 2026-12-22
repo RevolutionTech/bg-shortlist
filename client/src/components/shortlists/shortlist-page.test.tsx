@@ -26,6 +26,7 @@ const azul = makeGame(230802, "Azul");
 const wingspan = makeGame(266192, "Wingspan");
 const sam = { participantId: "p1", name: "Sam", color: "red" };
 const robin = { participantId: "p2", name: "Robin", color: "blue" };
+const alex = { participantId: "p3", name: "Alex", color: "green" };
 
 function openShortlist(changes: Partial<FakeShortlist> = {}) {
   return makeShortlist("s1", "Friday night", {
@@ -35,8 +36,8 @@ function openShortlist(changes: Partial<FakeShortlist> = {}) {
     sourceFilter: { id: "00000000-0000-4000-8000-000000000001", name: "Quick games" },
     games: [
       makeShortlistGame(azul),
-      makeShortlistGame(catan, { votes: 2, voters: [sam, robin] }),
-      makeShortlistGame(wingspan, { votes: 1, voters: [sam] }),
+      makeShortlistGame(catan, { upVoters: [sam, robin], downVoters: [alex] }),
+      makeShortlistGame(wingspan, { upVoters: [sam] }),
     ],
     participants: [
       { id: "p1", name: "Sam", color: "red", responded: true },
@@ -78,19 +79,37 @@ describe("the details of a shortlist", () => {
     );
   });
 
-  it("lists the games with the most votes first, with votes, voters, players and time", async () => {
+  it("lists the games with the best score first, with both counts, players and time", async () => {
     startFakeServer({ shortlists: [openShortlist()] });
     renderApp("/shortlists/s1", signedIn());
 
     await screen.findByText("Catan");
 
-    expect(rowNames()).toEqual(["Catan", "Wingspan", "Azul"]);
-    const catanVoters = screen.getByRole("list", { name: "Voters for Catan" });
-    expect(within(catanVoters).getByText("Sam")).toBeInTheDocument();
-    expect(within(catanVoters).getByText("Robin")).toBeInTheDocument();
-    expect(screen.getByText("2 votes")).toBeInTheDocument();
-    expect(screen.getByText("1 vote")).toBeInTheDocument();
+    expect(rowNames()).toEqual(["Wingspan", "Catan", "Azul"]);
+    const catanVotes = screen.getByRole("group", { name: "Votes for Catan" });
+    expect(catanVotes).toHaveTextContent("Thumbs up:2");
+    expect(catanVotes).toHaveTextContent("Thumbs down:1");
+    expect(screen.getByRole("group", { name: "Votes for Wingspan" })).toHaveTextContent(
+      "Thumbs up:1Thumbs down:0",
+    );
     expect(screen.getByText("3–4 players · 60–120 min")).toBeInTheDocument();
+  });
+
+  it("shows the names of people who gave a thumbs up and of people who gave a thumbs down", async () => {
+    startFakeServer({ shortlists: [openShortlist()] });
+    renderApp("/shortlists/s1", signedIn());
+
+    await screen.findByText("Catan");
+
+    const up = screen.getByRole("list", { name: "Thumbs up from Catan" });
+    expect(within(up).getByText("Sam")).toBeInTheDocument();
+    expect(within(up).getByText("Robin")).toBeInTheDocument();
+    const down = screen.getByRole("list", { name: "Thumbs down from Catan" });
+    expect(within(down).getByText("Alex")).toBeInTheDocument();
+    expect(within(down).queryByText("Sam")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("list", { name: "Thumbs down from Wingspan" }),
+    ).not.toBeInTheDocument();
   });
 
   it("asks the server for another sort when the organizer picks one", async () => {
@@ -113,7 +132,7 @@ describe("the details of a shortlist", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Switch to ascending/ }));
 
-    await waitFor(() => expect(rowNames()).toEqual(["Azul", "Wingspan", "Catan"]));
+    await waitFor(() => expect(rowNames()).toEqual(["Azul", "Catan", "Wingspan"]));
     expect(server.requestsTo("GET", "/api/shortlists/s1").at(-1)?.url.search).toBe(
       "?sort=votes&dir=asc",
     );

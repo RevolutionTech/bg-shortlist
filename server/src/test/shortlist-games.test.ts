@@ -206,14 +206,37 @@ describe("votes and voters", () => {
     const detail = await helpers.readDetail(created.id);
 
     const alpha = detail.games.find((game) => game.bggId === ALPHA);
-    expect(alpha?.votes).toBe(2);
-    expect(alpha?.voters.map((voter) => voter.name)).toEqual(["Sam", "Robin"]);
-    expect(alpha?.voters.every((voter) => voter.color.length > 0)).toBe(true);
+    expect(alpha?.upCount).toBe(2);
+    expect(alpha?.upVoters.map((voter) => voter.name)).toEqual(["Sam", "Robin"]);
+    expect(alpha?.upVoters.every((voter) => voter.color.length > 0)).toBe(true);
     const sam = detail.participants.find((participant) => participant.name === "Sam");
-    expect(alpha?.voters[0]).toEqual({ participantId: sam?.id, name: "Sam", color: sam?.color });
+    expect(alpha?.upVoters[0]).toEqual({ participantId: sam?.id, name: "Sam", color: sam?.color });
     expect(detail.games.find((game) => game.bggId === CHARLIE)).toMatchObject({
-      votes: 0,
-      voters: [],
+      upCount: 0,
+      downCount: 0,
+      score: 0,
+      upVoters: [],
+      downVoters: [],
+    });
+  });
+
+  it("shows the names and the number of thumbs down to the organizer", async () => {
+    const created = await createSmallShortlist();
+    await helpers.open(created.id);
+    await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: 1, [BRAVO]: -1 });
+    await helpers.joinAndVote(created.shareToken, "Robin", { [BRAVO]: -1 });
+
+    const detail = await helpers.readDetail(created.id);
+
+    const bravo = detail.games.find((game) => game.bggId === BRAVO);
+    expect(bravo).toMatchObject({ upCount: 0, downCount: 2, score: -2, upVoters: [] });
+    expect(bravo?.downVoters.map((voter) => voter.name)).toEqual(["Sam", "Robin"]);
+    expect(bravo?.downVoters.every((voter) => voter.color.length > 0)).toBe(true);
+    expect(detail.games.find((game) => game.bggId === ALPHA)).toMatchObject({
+      upCount: 1,
+      downCount: 0,
+      score: 1,
+      downVoters: [],
     });
   });
 
@@ -229,10 +252,10 @@ describe("votes and voters", () => {
 
     expect(whileRemoved.games.map((game) => game.bggId)).not.toContain(BRAVO);
     expect(afterReturn.games.find((game) => game.bggId === BRAVO)).toMatchObject({
-      votes: 1,
+      upCount: 1,
       addedBy: "organizer",
     });
-    expect(afterReturn.games.find((game) => game.bggId === BRAVO)?.voters[0]?.name).toBe("Sam");
+    expect(afterReturn.games.find((game) => game.bggId === BRAVO)?.upVoters[0]?.name).toBe("Sam");
   });
 });
 
@@ -249,6 +272,16 @@ describe("who has responded", () => {
       ["Sam", true],
       ["Robin", false],
     ]);
+  });
+
+  it("counts a participant who gave only thumbs down", async () => {
+    const created = await createSmallShortlist();
+    await helpers.open(created.id);
+    await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: -1 });
+
+    const detail = await helpers.readDetail(created.id);
+
+    expect(detail.participants.map((p) => [p.name, p.responded])).toEqual([["Sam", true]]);
   });
 
   it("does not count a mark on a game that left the list", async () => {

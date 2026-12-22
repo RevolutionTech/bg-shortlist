@@ -17,7 +17,7 @@ Two kinds of people use the app. The organizer signs in and manages everything. 
 - **`bg_shortlist` tables are not reachable by `anon`.** Every table has row level security and one policy for `authenticated`. `anon` has no grants.
 - **Participant functions** live in `bg_shortlist_api`. They are `security definer` with an empty `search_path`, take the share token (and a device token for changes), and return null or false when the token, the device, or the shortlist state does not allow the call. They never return device tokens. Postgres grants `execute` to `public` by default, so each function revokes it.
 - **Separate migration history.** Drizzle keeps its history in `bg_shortlist_migrations.__drizzle_migrations`. It never mixes with where-to-play's. `drizzle.config.ts` limits Drizzle to the `bg_shortlist` and `bg_shortlist_api` schemas.
-- **No foreign key into `bgg`.** Another repository owns that schema. `shortlist_games.bgg_id` and `interests.bgg_id` are plain integers.
+- **No foreign key into `bgg`.** Another repository owns that schema. `shortlist_games.bgg_id` and `votes.bgg_id` are plain integers.
 - **Tests use a fixture copy of the where-to-play tables** (`fixtures/schema.sql`). It is test setup, not a migration.
 
 ## Consequences

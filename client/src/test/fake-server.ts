@@ -57,13 +57,22 @@ export type FakeShortlist = ShortlistDetail;
 
 export function makeShortlistGame(
   game: GameSummary,
-  changes: Partial<Pick<ShortlistGame, "votes" | "voters" | "addedBy">> = {},
+  changes: Partial<
+    Pick<ShortlistGame, "upVoters" | "downVoters" | "upCount" | "downCount" | "addedBy">
+  > = {},
 ): ShortlistGame {
+  const upVoters = changes.upVoters ?? [];
+  const downVoters = changes.downVoters ?? [];
+  const upCount = changes.upCount ?? upVoters.length;
+  const downCount = changes.downCount ?? downVoters.length;
   return {
     ...game,
     addedBy: "filter",
-    votes: changes.voters?.length ?? 0,
-    voters: [],
+    upCount,
+    downCount,
+    score: upCount - downCount,
+    upVoters,
+    downVoters,
     ...changes,
   };
 }
@@ -110,6 +119,10 @@ export function makeShareGame(
     play_count: 0,
     last_played_on: null,
     acquisition_date: null,
+    up_count: changes.up_voters?.length ?? 0,
+    down_count: 0,
+    up_voters: [],
+    my_vote: null,
     ...changes,
   };
 }
@@ -124,14 +137,13 @@ export function makeShareView(changes: Partial<OpenShareView> = {}): OpenShareVi
     note: null,
     games: [],
     participants: [],
-    interests: [],
     me: null,
     ...changes,
   };
 }
 
 export type FakeServerOptions = {
-  /** The share pages by share token. The fake keeps the joins and marks in memory. */
+  /** The share pages by share token. The fake keeps the joins and votes in memory. */
   shares?: Record<string, ShareView>;
   email?: string;
   games?: GameSummary[];
@@ -175,6 +187,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     Object.entries(settings.shares ?? {}).map(([token, view]) => [token, structuredClone(view)]),
   );
   const participantIdOfDevice = new Map<string, string>();
+  const votesOfParticipants = new Map<string, 1 | -1>();
   const fakeColors = [
     "red",
     "orange",
@@ -192,7 +205,9 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     method: string,
     request: RecordedRequest,
   ): Response | null {
-    const match = pathname.match(/^\/api\/share\/([^/]+)(?:\/(participant)|\/interests\/(\d+))?$/);
+    const match = pathname.match(
+      /^\/api\/share\/([^/]+)(?:\/(participant)|\/games\/(\d+)\/vote)?$/,
+    );
     if (!match) return null;
     const view = shares.get(match[1] as string);
     if (!view) return Response.json({ error: "Shortlist not found." }, { status: 404 });
@@ -206,7 +221,15 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     const myId = participantIdOfDevice.get(`${match[1]}:${deviceToken}`);
     const me = view.participants.find((person) => person.id === myId) ?? null;
 
-    if (method === "GET" && !match[2] && !match[3]) return Response.json({ ...view, me });
+    if (method === "GET" && !match[2] && !match[3]) {
+      const games = view.games.map((game) => ({
+        ...game,
+        my_vote: me
+          ? (votesOfParticipants.get(`${match[1]}:${me.id}:${game.bgg_id}`) ?? null)
+          : null,
+      }));
+      return Response.json({ ...view, games, me });
+    }
     if (view.status === "past")
       return Response.json({ error: "Shortlist not found." }, { status: 404 });
 
@@ -234,11 +257,22 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     }
     if (match[3] && method === "PUT") {
       const bggId = Number(match[3]);
-      view.interests = view.interests.filter(
-        (interest) => !(interest.participant_id === me.id && interest.bgg_id === bggId),
-      );
-      if (body.interested) view.interests.push({ participant_id: me.id, bgg_id: bggId });
-      return Response.json({ interested: Boolean(body.interested) });
+      const game = view.games.find((entry) => entry.bgg_id === bggId);
+      if (!game) return Response.json({ error: "Shortlist not found." }, { status: 404 });
+      const voteKey = `${match[1]}:${me.id}:${bggId}`;
+      const previous = votesOfParticipants.get(voteKey);
+      const vote = body.vote === 1 || body.vote === -1 ? body.vote : null;
+      if (previous === 1) game.up_count -= 1;
+      if (previous === -1) game.down_count -= 1;
+      game.up_voters = game.up_voters.filter((voter) => voter.id !== me.id);
+      if (vote === null) votesOfParticipants.delete(voteKey);
+      else votesOfParticipants.set(voteKey, vote);
+      if (vote === 1) {
+        game.up_count += 1;
+        game.up_voters.push(me);
+      }
+      if (vote === -1) game.down_count += 1;
+      return Response.json({ vote });
     }
     return null;
   }
@@ -280,9 +314,10 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
   function sortedGames(shortlist: FakeShortlist, sort: string, direction: string) {
     const sign = direction === "asc" ? 1 : -1;
     return [...shortlist.games].sort((first, second) => {
-      const byVotes = sort === "votes" ? (first.votes - second.votes) * sign : 0;
+      const byScore = sort === "votes" ? (first.score - second.score) * sign : 0;
+      const byDown = sort === "votes" ? (second.downCount - first.downCount) * sign : 0;
       const byName = first.name.localeCompare(second.name) * (sort === "name" ? sign : 1);
-      return byVotes || byName;
+      return byScore || byDown || byName;
     });
   }
 

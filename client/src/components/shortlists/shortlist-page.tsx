@@ -251,7 +251,7 @@ export function ShortlistPage({ id }: { id: string }) {
       {dialog === "open" && (
         <ConfirmDialog
           title="Open this shortlist?"
-          description="People can then join with the link and mark the games they want to play. You cannot make it a draft again."
+          description="People can then join with the link and give a thumbs up or a thumbs down to the games. You cannot make it a draft again."
           confirmLabel="Open shortlist"
           onConfirm={() => open.mutateAsync()}
           onClose={() => setDialog(null)}
@@ -260,7 +260,7 @@ export function ShortlistPage({ id }: { id: string }) {
       {dialog === "delete" && (
         <ConfirmDialog
           title="Delete this shortlist?"
-          description="The games, the people, and their marks are deleted. This cannot be undone."
+          description="The games, the people, and their votes are deleted. This cannot be undone."
           confirmLabel="Delete shortlist"
           isDestructive
           onConfirm={async () => {

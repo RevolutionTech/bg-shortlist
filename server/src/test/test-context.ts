@@ -4,7 +4,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from
 import { createApp } from "../app";
 import { createAccessTokenVerifier } from "../auth/access-token";
 import { createDatabase } from "../db/client";
-import { interests, participants, shortlistGames, shortlists } from "../db/schema";
+import { participants, shortlistGames, shortlists, votes } from "../db/schema";
 import type { ParticipantSummary, ShortlistView } from "../shortlists/participant-api";
 import { testDatabaseUrl } from "./database";
 
@@ -104,8 +104,8 @@ export async function createTestContext(options: { databaseUrl?: string } = {}) 
     return participant;
   }
 
-  async function seedInterest(participantId: string, bggId: number) {
-    await db.insert(interests).values({ participantId, bggId });
+  async function seedVote(participantId: string, bggId: number, vote: 1 | -1 = 1) {
+    await db.insert(votes).values({ participantId, bggId, vote });
   }
 
   function request(
@@ -130,7 +130,7 @@ export async function createTestContext(options: { databaseUrl?: string } = {}) 
     clearShortlistData,
     seedShortlist,
     seedParticipant,
-    seedInterest,
+    seedVote,
     close: () => db.$client.end(),
   };
 }

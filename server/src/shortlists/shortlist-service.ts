@@ -151,10 +151,15 @@ export async function createShortlist(
   };
 }
 
+export type ShortlistVoter = { participantId: string; name: string; color: string };
+
 export type ShortlistGame = GameSummary & {
   addedBy: "filter" | "organizer";
-  votes: number;
-  voters: { participantId: string; name: string; color: string }[];
+  upCount: number;
+  downCount: number;
+  score: number;
+  upVoters: ShortlistVoter[];
+  downVoters: ShortlistVoter[];
 };
 
 export async function getShortlistDetail(
@@ -166,42 +171,54 @@ export async function getShortlistDetail(
   if (!shortlist) return null;
   const context = await readContext(transaction);
 
-  const sortExpression = order.sort === "votes" ? sql.raw("v.votes") : SORT_EXPRESSIONS[order.sort];
   const direction = sql.raw(order.direction === "asc" ? "asc" : "desc");
-  const gameRows = await transaction.execute<GameSummaryRow & { added_by: string; votes: number }>(
+  // The best score comes first. On a tie, fewer thumbs down come first. The direction reverses both.
+  const oppositeDirection = sql.raw(order.direction === "asc" ? "desc" : "asc");
+  const orderBy =
+    order.sort === "votes"
+      ? sql`(v.up_count - v.down_count) ${direction}, v.down_count ${oppositeDirection}`
+      : sql`${SORT_EXPRESSIONS[order.sort]} ${direction} nulls last`;
+  const gameRows = await transaction.execute<
+    GameSummaryRow & { added_by: string; up_count: number; down_count: number }
+  >(
     sql`
-      select ${GAME_SUMMARY_COLUMNS}, sg.added_by, v.votes
+      select ${GAME_SUMMARY_COLUMNS}, sg.added_by, v.up_count, v.down_count
       from bg_shortlist.shortlist_games sg
       join bgg.games g on g.bgg_id = sg.bgg_id
       ${gameSummaryJoins(context)}
       left join lateral (
-        select count(*)::integer as votes
-        from bg_shortlist.interests i
-        join bg_shortlist.participants pa on pa.id = i.participant_id
-        where pa.shortlist_id = sg.shortlist_id and i.bgg_id = sg.bgg_id
+        select
+          (count(*) filter (where vo.vote = 1))::integer as up_count,
+          (count(*) filter (where vo.vote = -1))::integer as down_count
+        from bg_shortlist.votes vo
+        join bg_shortlist.participants pa on pa.id = vo.participant_id
+        where pa.shortlist_id = sg.shortlist_id and vo.bgg_id = sg.bgg_id
       ) v on true
       where sg.shortlist_id = ${id}::uuid and sg.is_active
-      order by ${sortExpression} ${direction} nulls last, g.name asc, g.bgg_id asc
+      order by ${orderBy}, g.name asc, g.bgg_id asc
     `,
   );
 
-  // A mark on a game that left the shortlist stays hidden: only active games join in.
+  // A vote on a game that left the shortlist stays hidden: only active games join in.
   const voterRows = await transaction.execute<{
     bgg_id: number;
+    vote: number;
     participant_id: string;
     name: string;
     color: string;
   }>(sql`
-    select i.bgg_id, pa.id as participant_id, pa.name, pa.color
-    from bg_shortlist.interests i
-    join bg_shortlist.participants pa on pa.id = i.participant_id
+    select vo.bgg_id, vo.vote, pa.id as participant_id, pa.name, pa.color
+    from bg_shortlist.votes vo
+    join bg_shortlist.participants pa on pa.id = vo.participant_id
     join bg_shortlist.shortlist_games sg
-      on sg.shortlist_id = pa.shortlist_id and sg.bgg_id = i.bgg_id and sg.is_active
+      on sg.shortlist_id = pa.shortlist_id and sg.bgg_id = vo.bgg_id and sg.is_active
     where pa.shortlist_id = ${id}::uuid
     order by pa.created_at, pa.id
   `);
-  const votersByGame = new Map<number, ShortlistGame["voters"]>();
+  const upVotersByGame = new Map<number, ShortlistVoter[]>();
+  const downVotersByGame = new Map<number, ShortlistVoter[]>();
   for (const row of voterRows) {
+    const votersByGame = row.vote === 1 ? upVotersByGame : downVotersByGame;
     const voters = votersByGame.get(row.bgg_id) ?? [];
     voters.push({ participantId: row.participant_id, name: row.name, color: row.color });
     votersByGame.set(row.bgg_id, voters);
@@ -215,10 +232,10 @@ export async function getShortlistDetail(
   }>(sql`
     select pa.id, pa.name, pa.color,
       exists (
-        select 1 from bg_shortlist.interests i
+        select 1 from bg_shortlist.votes vo
         join bg_shortlist.shortlist_games sg
-          on sg.shortlist_id = pa.shortlist_id and sg.bgg_id = i.bgg_id and sg.is_active
-        where i.participant_id = pa.id
+          on sg.shortlist_id = pa.shortlist_id and sg.bgg_id = vo.bgg_id and sg.is_active
+        where vo.participant_id = pa.id
       ) as responded
     from bg_shortlist.participants pa
     where pa.shortlist_id = ${id}::uuid
@@ -232,8 +249,11 @@ export async function getShortlistDetail(
   const games: ShortlistGame[] = gameRows.map((row) => ({
     ...toGameSummary(row),
     addedBy: row.added_by as ShortlistGame["addedBy"],
-    votes: row.votes,
-    voters: votersByGame.get(row.bgg_id) ?? [],
+    upCount: row.up_count,
+    downCount: row.down_count,
+    score: row.up_count - row.down_count,
+    upVoters: upVotersByGame.get(row.bgg_id) ?? [],
+    downVoters: downVotersByGame.get(row.bgg_id) ?? [],
   }));
 
   return {
