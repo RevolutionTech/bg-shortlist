@@ -95,11 +95,27 @@ describe("playing time", () => {
     );
   });
 
-  it("overlaps a range of minutes", async () => {
+  it("takes at least a number of minutes", async () => {
     const server = startServer();
     await openCriterionSheet("Playing time");
 
-    await userEvent.click(screen.getByRole("radio", { name: "Overlaps a range of minutes" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Takes at least X minutes" }));
+    await userEvent.type(screen.getByLabelText("Minutes"), "20");
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "playingTime",
+        match: { type: "atLeast", minutes: 20 },
+      }),
+    );
+  });
+
+  it("fits in a range of minutes", async () => {
+    const server = startServer();
+    await openCriterionSheet("Playing time");
+
+    await userEvent.click(screen.getByRole("radio", { name: "Fits in a range" }));
     await userEvent.type(screen.getByLabelText("From minutes"), "30");
     await userEvent.type(screen.getByLabelText("To minutes"), "50");
     await userEvent.click(confirm());
@@ -107,9 +123,31 @@ describe("playing time", () => {
     await waitFor(() =>
       expect(lastCriterionSent(server)).toMatchObject({
         criterion: "playingTime",
-        match: { type: "overlaps", from: 30, to: 50 },
+        match: { type: "between", from: 30, to: 50 },
       }),
     );
+  });
+
+  it("shows an example that follows the chosen option and value", async () => {
+    startServer();
+    await openCriterionSheet("Playing time");
+
+    await userEvent.type(screen.getByLabelText("Minutes"), "30");
+    expect(
+      screen.getByText("A game listed as 5–300 min does not fit in 30 min."),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Takes at least X minutes" }));
+    expect(
+      screen.getByText("A game listed as 30–90 min takes at least 30 min."),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Fits in a range" }));
+    await userEvent.type(screen.getByLabelText("From minutes"), "30");
+    await userEvent.type(screen.getByLabelText("To minutes"), "60");
+    expect(
+      screen.getByText("A game listed as 30–90 min does not fit: it can take more than 60 min."),
+    ).toBeInTheDocument();
   });
 
   it("does not accept a negative number of minutes", async () => {

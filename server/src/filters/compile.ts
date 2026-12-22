@@ -121,8 +121,8 @@ function compileCriterion(node: CriterionNode, context: CompileContext): SQL {
       switch (match.type) {
         case "fitsWithin":
           return sql`${LONGEST_TIME} <= ${match.minutes}::integer`;
-        case "overlaps":
-          return sql`${SHORTEST_TIME} <= ${match.to}::integer and ${LONGEST_TIME} >= ${match.from}::integer`;
+        case "atLeast":
+          return sql`${SHORTEST_TIME} >= ${match.minutes}::integer`;
         case "between":
           return sql`${SHORTEST_TIME} >= ${match.from}::integer and ${LONGEST_TIME} <= ${match.to}::integer`;
       }

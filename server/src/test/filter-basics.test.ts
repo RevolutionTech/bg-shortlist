@@ -82,12 +82,19 @@ describe("playing time", () => {
     expect(await matching({ type: "fitsWithin", minutes: 60 })).toEqual([900121, 900122, 900126]);
   });
 
-  it("overlaps a range, using the known bound when one is missing", async () => {
-    expect(await matching({ type: "overlaps", from: 30, to: 50 })).toEqual([900121, 900122]);
+  it("takes at least a time when the shortest time is not below it", async () => {
+    // 45 (only a minimum), 90 (only a maximum) and 60-120. Not 20-40, 15-15 or the missing time.
+    expect(await matching({ type: "atLeast", minutes: 45 })).toEqual([900122, 900123, 900125]);
   });
 
   it("is between two times when the whole range is inside, ends included", async () => {
     expect(await matching({ type: "between", from: 15, to: 45 })).toEqual([900121, 900122, 900126]);
+  });
+
+  it("matches a game with no time when an at least criterion is negated", async () => {
+    expect(await matching({ type: "atLeast", minutes: 45 }, true)).toEqual([
+      900121, 900124, 900126,
+    ]);
   });
 
   it("matches a game with no time when the criterion is negated", async () => {

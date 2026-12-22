@@ -78,7 +78,7 @@ const criterionNode = z.discriminatedUnion("criterion", [
     criterion: z.literal("playingTime"),
     match: z.discriminatedUnion("type", [
       z.object({ type: z.literal("fitsWithin"), minutes: nonNegativeInteger }),
-      inclusiveRange("overlaps", nonNegativeInteger),
+      z.object({ type: z.literal("atLeast"), minutes: nonNegativeInteger }),
       inclusiveRange("between", nonNegativeInteger),
     ]),
   }),
