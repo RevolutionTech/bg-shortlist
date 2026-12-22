@@ -48,7 +48,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3 pb-10">
       <header className="sticky top-0 z-10 -mx-3 flex items-center gap-1 border-b bg-background px-3 py-2">
-        <h1 className="mr-auto min-w-0 text-base font-semibold md:text-lg">BG Shortlist</h1>
+        <h1 className="mr-auto flex min-w-0 items-center gap-2 text-base font-semibold md:text-lg">
+          <img
+            src="/logo.png"
+            alt=""
+            className="size-7 shrink-0 dark:rounded-md dark:bg-white dark:p-0.5"
+          />
+          BG Shortlist
+        </h1>
         <nav aria-label="Main" className="flex shrink-0 gap-0.5">
           <Link to="/" className={NAV_LINK} activeOptions={{ exact: true }}>
             Games
@@ -96,7 +103,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               onSelect={() => setIsShowingSyncStatus(true)}
             >
               Sync status
-              {hasProblem && <span className="ml-auto text-xs text-amber-600">Problem</span>}
+              {hasProblem && (
+                <span className="ml-auto text-xs text-amber-600 dark:text-amber-400">Problem</span>
+              )}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={handleSignOut}>Sign out</DropdownMenuItem>
