@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Board Game Shortlist (bg-shortlist) helps one organizer pick board games for an event. The organizer builds a shortlist of games from filters. Participants open a share link, join with a name, and mark the games they want to play.
+Board Game Shortlist (bg-shortlist) helps one organizer pick board games for an event. The organizer builds a shortlist of games from filters. Participants open a share link, join with a name, and give a thumbs up or a thumbs down to the games.
 
 The app has a React SPA (`client/`) and an API server (`server/`). The data is in PostgreSQL on Supabase. Locally, the Supabase CLI runs Postgres and Supabase Auth in Docker.
 
