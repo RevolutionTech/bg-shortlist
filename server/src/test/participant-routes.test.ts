@@ -1,6 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { interests, participants, shortlistGames } from "../db/schema";
+import { asAnon } from "../db/roles";
+import { participants, shortlistGames, votes } from "../db/schema";
+import { postgresErrorCodeOf } from "./postgres-error";
 import {
   AZUL,
   CARCASSONNE,
@@ -25,7 +27,7 @@ beforeEach(async () => {
   await context.clearShortlistData();
 });
 
-async function countRows(table: typeof participants | typeof interests) {
+async function countRows(table: typeof participants | typeof votes) {
   const rows = await context.db.select().from(table);
   return rows.length;
 }
@@ -58,7 +60,6 @@ describe("GET /api/share/:shareToken", () => {
       location: null,
       note: null,
       participants: [],
-      interests: [],
       me: null,
     });
     expect(view.games).toEqual([
@@ -78,6 +79,10 @@ describe("GET /api/share/:shareToken", () => {
         play_count: 0,
         last_played_on: null,
         acquisition_date: null,
+        up_count: 0,
+        down_count: 0,
+        up_voters: [],
+        my_vote: null,
       },
     ]);
   });
@@ -148,29 +153,87 @@ describe("GET /api/share/:shareToken", () => {
     expect(theirs.participants).toHaveLength(1);
   });
 
-  it("hides interests in an inactive game, and shows them again when the game is active again", async () => {
+  it("hides the votes on an inactive game, and shows them again when the game is active again", async () => {
     const shortlist = await context.seedShortlist({ games: [{ bggId: CATAN }, { bggId: AZUL }] });
-    const participant = await context.seedParticipant(shortlist.id, { name: "Sam", color: "red" });
-    await context.seedInterest(participant.id, CATAN);
-    await context.seedInterest(participant.id, AZUL);
-    const readInterestGameIds = async () => {
-      const response = await context.request(`/api/share/${shortlist.shareToken}`);
-      const view = (await response.json()) as { interests: { bgg_id: number }[] };
-      return view.interests.map((interest) => interest.bgg_id).sort();
+    const sam = await context.seedParticipant(shortlist.id, { name: "Sam", color: "red" });
+    const robin = await context.seedParticipant(shortlist.id, { name: "Robin", color: "blue" });
+    await context.seedVote(sam.id, CATAN, 1);
+    await context.seedVote(sam.id, AZUL, 1);
+    await context.seedVote(robin.id, AZUL, -1);
+    const withBothGames = [
+      [AZUL, 1, 1],
+      [CATAN, 1, 0],
+    ].sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
+    const readCounts = async () => {
+      const view = await readVisibleShortlist(
+        await context.request(`/api/share/${shortlist.shareToken}`),
+      );
+      return view.games
+        .map((game) => [game.bgg_id, game.up_count, game.down_count])
+        .sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
     };
-    expect(await readInterestGameIds()).toEqual([AZUL, CATAN].sort());
+    expect(await readCounts()).toEqual(withBothGames);
 
     await context.db
       .update(shortlistGames)
       .set({ isActive: false })
       .where(eq(shortlistGames.bggId, AZUL));
-    expect(await readInterestGameIds()).toEqual([CATAN]);
+    expect(await readCounts()).toEqual([[CATAN, 1, 0]]);
 
     await context.db
       .update(shortlistGames)
       .set({ isActive: true })
       .where(eq(shortlistGames.bggId, AZUL));
-    expect(await readInterestGameIds()).toEqual([AZUL, CATAN].sort());
+    expect(await readCounts()).toEqual(withBothGames);
+  });
+
+  it("returns the counts, the thumbs-up voters and the vote of the calling device", async () => {
+    const shortlist = await context.seedShortlist({ games: [{ bggId: CATAN }, { bggId: AZUL }] });
+    const sam = await context.seedParticipant(shortlist.id, { name: "Sam", color: "red" });
+    const robin = await context.seedParticipant(shortlist.id, {
+      name: "Robin",
+      color: "blue",
+      deviceToken: newDeviceToken(),
+    });
+    const kim = await context.seedParticipant(shortlist.id, { name: "Kim", color: "green" });
+    await context.seedVote(sam.id, CATAN, 1);
+    await context.seedVote(robin.id, CATAN, 1);
+    await context.seedVote(kim.id, CATAN, -1);
+    await context.seedVote(robin.id, AZUL, -1);
+
+    const view = await readVisibleShortlist(
+      await context.request(`/api/share/${shortlist.shareToken}`, {
+        deviceToken: robin.deviceToken,
+      }),
+    );
+
+    const catan = view.games.find((game) => game.bgg_id === CATAN);
+    const azul = view.games.find((game) => game.bgg_id === AZUL);
+    expect(catan).toMatchObject({ up_count: 2, down_count: 1, my_vote: 1 });
+    expect(catan?.up_voters.map((voter) => voter.name)).toEqual(["Sam", "Robin"]);
+    expect(azul).toMatchObject({ up_count: 0, down_count: 1, my_vote: -1, up_voters: [] });
+  });
+
+  it("never names a participant who gave a thumbs down", async () => {
+    const shortlist = await context.seedShortlist({ games: [{ bggId: CATAN }] });
+    const kim = await context.seedParticipant(shortlist.id, {
+      name: "Kim",
+      color: "green",
+      deviceToken: newDeviceToken(),
+    });
+    await context.seedVote(kim.id, CATAN, -1);
+    const raw = await context.db.execute<{ result: unknown }>(
+      sql`select bg_shortlist_api.get_shortlist(${shortlist.shareToken}, ${kim.deviceToken}::text) as result`,
+    );
+    const result = raw[0]?.result;
+    const view = (typeof result === "string" ? JSON.parse(result) : result) as {
+      games: Record<string, unknown>[];
+    };
+    const game = view.games[0];
+
+    expect(game).toMatchObject({ down_count: 1, up_voters: [], my_vote: -1 });
+    expect(Object.keys(game ?? {}).filter((key) => key.includes("down"))).toEqual(["down_count"]);
+    expect(JSON.stringify(game)).not.toContain(kim.id);
   });
 
   it("answers 400 for a device token that is too short", async () => {
@@ -329,7 +392,7 @@ describe("PATCH /api/share/:shareToken/participant", () => {
   });
 });
 
-describe("PUT /api/share/:shareToken/interests/:bggId", () => {
+describe("PUT /api/share/:shareToken/games/:bggId/vote", () => {
   async function joinAs(shareToken: string, deviceToken: string) {
     await context.request(`/api/share/${shareToken}/participant`, {
       method: "POST",
@@ -338,66 +401,96 @@ describe("PUT /api/share/:shareToken/interests/:bggId", () => {
     });
   }
 
-  function putInterest(
-    shareToken: string,
-    bggId: number,
-    deviceToken: string,
-    interested: boolean,
-  ) {
-    return context.request(`/api/share/${shareToken}/interests/${bggId}`, {
+  function putVote(shareToken: string, bggId: number, deviceToken: string, vote: 1 | -1 | null) {
+    return context.request(`/api/share/${shareToken}/games/${bggId}/vote`, {
       method: "PUT",
       deviceToken,
-      body: { interested },
+      body: { vote },
     });
   }
 
-  it("adds an interest, and adding it again changes nothing more", async () => {
+  async function readVoteValues() {
+    const rows = await context.db.select().from(votes);
+    return rows.map((row) => [row.bggId, row.vote]);
+  }
+
+  it("stores a thumbs up, and giving it again changes nothing more", async () => {
     const shortlist = await context.seedShortlist();
     const deviceToken = newDeviceToken();
     await joinAs(shortlist.shareToken, deviceToken);
 
-    const first = await putInterest(shortlist.shareToken, CATAN, deviceToken, true);
-    const second = await putInterest(shortlist.shareToken, CATAN, deviceToken, true);
+    const first = await putVote(shortlist.shareToken, CATAN, deviceToken, 1);
+    const second = await putVote(shortlist.shareToken, CATAN, deviceToken, 1);
 
     expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ vote: 1 });
     expect(second.status).toBe(200);
-    expect(await countRows(interests)).toBe(1);
+    expect(await readVoteValues()).toEqual([[CATAN, 1]]);
   });
 
-  it("removes an interest, and removing it again is fine", async () => {
+  it("stores a thumbs down", async () => {
     const shortlist = await context.seedShortlist();
     const deviceToken = newDeviceToken();
     await joinAs(shortlist.shareToken, deviceToken);
-    await putInterest(shortlist.shareToken, CATAN, deviceToken, true);
 
-    const first = await putInterest(shortlist.shareToken, CATAN, deviceToken, false);
-    const second = await putInterest(shortlist.shareToken, CATAN, deviceToken, false);
+    const response = await putVote(shortlist.shareToken, CATAN, deviceToken, -1);
+
+    expect(response.status).toBe(200);
+    expect(await readVoteValues()).toEqual([[CATAN, -1]]);
+  });
+
+  it("switches a thumbs up to a thumbs down and back", async () => {
+    const shortlist = await context.seedShortlist();
+    const deviceToken = newDeviceToken();
+    await joinAs(shortlist.shareToken, deviceToken);
+    await putVote(shortlist.shareToken, CATAN, deviceToken, 1);
+
+    await putVote(shortlist.shareToken, CATAN, deviceToken, -1);
+    expect(await readVoteValues()).toEqual([[CATAN, -1]]);
+
+    await putVote(shortlist.shareToken, CATAN, deviceToken, 1);
+    expect(await readVoteValues()).toEqual([[CATAN, 1]]);
+  });
+
+  it("clears a vote with null, and clearing it again is fine", async () => {
+    const shortlist = await context.seedShortlist();
+    const deviceToken = newDeviceToken();
+    await joinAs(shortlist.shareToken, deviceToken);
+    await putVote(shortlist.shareToken, CATAN, deviceToken, -1);
+
+    const first = await putVote(shortlist.shareToken, CATAN, deviceToken, null);
+    const second = await putVote(shortlist.shareToken, CATAN, deviceToken, null);
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
-    expect(await countRows(interests)).toBe(0);
+    expect(await countRows(votes)).toBe(0);
   });
 
   it("changes nothing for a wrong device token", async () => {
     const shortlist = await context.seedShortlist();
     await joinAs(shortlist.shareToken, newDeviceToken());
 
-    const response = await putInterest(shortlist.shareToken, CATAN, newDeviceToken(), true);
+    const response = await putVote(shortlist.shareToken, CATAN, newDeviceToken(), 1);
 
     expect(response.status).toBe(404);
-    expect(await countRows(interests)).toBe(0);
+    expect(await countRows(votes)).toBe(0);
   });
 
-  it("does not let another device remove an interest", async () => {
+  it("does not let another device change or clear a vote", async () => {
     const shortlist = await context.seedShortlist();
     const owner = await context.seedParticipant(shortlist.id, { name: "Sam", color: "red" });
-    await context.seedInterest(owner.id, CATAN);
+    await context.seedVote(owner.id, CATAN, 1);
     const otherDevice = newDeviceToken();
     await joinAs(shortlist.shareToken, otherDevice);
 
-    await putInterest(shortlist.shareToken, CATAN, otherDevice, false);
+    await putVote(shortlist.shareToken, CATAN, otherDevice, null);
+    await putVote(shortlist.shareToken, CATAN, otherDevice, -1);
 
-    expect(await countRows(interests)).toBe(1);
+    const rows = await context.db.select().from(votes);
+    expect(rows.map((row) => [row.participantId, row.vote])).toEqual(
+      expect.arrayContaining([[owner.id, 1]]),
+    );
+    expect(rows.filter((row) => row.participantId === owner.id)).toHaveLength(1);
   });
 
   it("changes nothing for an unknown share token", async () => {
@@ -405,13 +498,13 @@ describe("PUT /api/share/:shareToken/interests/:bggId", () => {
     const deviceToken = newDeviceToken();
     await joinAs(shortlist.shareToken, deviceToken);
 
-    const response = await putInterest("doesnotexist", CATAN, deviceToken, true);
+    const response = await putVote("doesnotexist", CATAN, deviceToken, 1);
 
     expect(response.status).toBe(404);
-    expect(await countRows(interests)).toBe(0);
+    expect(await countRows(votes)).toBe(0);
   });
 
-  it("refuses a change on a Past shortlist and keeps the old interest", async () => {
+  it("refuses a change on a Past shortlist and keeps the old vote", async () => {
     const shortlist = await context.seedShortlist({ endDate: LONG_PAST_DATE });
     const deviceToken = newDeviceToken();
     const participant = await context.seedParticipant(shortlist.id, {
@@ -419,52 +512,89 @@ describe("PUT /api/share/:shareToken/interests/:bggId", () => {
       color: "red",
       deviceToken,
     });
-    await context.seedInterest(participant.id, CATAN);
+    await context.seedVote(participant.id, CATAN, 1);
 
-    const added = await putInterest(shortlist.shareToken, CARCASSONNE, deviceToken, true);
-    const removed = await putInterest(shortlist.shareToken, CATAN, deviceToken, false);
+    const added = await putVote(shortlist.shareToken, CARCASSONNE, deviceToken, -1);
+    const switched = await putVote(shortlist.shareToken, CATAN, deviceToken, -1);
+    const cleared = await putVote(shortlist.shareToken, CATAN, deviceToken, null);
 
     expect(added.status).toBe(404);
-    expect(removed.status).toBe(404);
-    const rows = await context.db.select().from(interests);
-    expect(rows.map((row) => row.bggId)).toEqual([CATAN]);
+    expect(switched.status).toBe(404);
+    expect(cleared.status).toBe(404);
+    expect(await readVoteValues()).toEqual([[CATAN, 1]]);
   });
 
-  it("refuses an interest in an inactive game", async () => {
+  it("refuses a vote on a Draft shortlist", async () => {
+    const shortlist = await context.seedShortlist({ status: "draft" });
+    const deviceToken = newDeviceToken();
+    await context.seedParticipant(shortlist.id, { name: "Sam", color: "red", deviceToken });
+
+    const response = await putVote(shortlist.shareToken, CATAN, deviceToken, 1);
+
+    expect(response.status).toBe(404);
+    expect(await countRows(votes)).toBe(0);
+  });
+
+  it("refuses a vote on an inactive game", async () => {
     const shortlist = await context.seedShortlist({
       games: [{ bggId: CATAN }, { bggId: AZUL, isActive: false }],
     });
     const deviceToken = newDeviceToken();
     await joinAs(shortlist.shareToken, deviceToken);
 
-    const response = await putInterest(shortlist.shareToken, AZUL, deviceToken, true);
+    const response = await putVote(shortlist.shareToken, AZUL, deviceToken, 1);
 
     expect(response.status).toBe(404);
-    expect(await countRows(interests)).toBe(0);
+    expect(await countRows(votes)).toBe(0);
   });
 
-  it("refuses an interest in a game that is not on the shortlist", async () => {
+  it("refuses a vote on a game that is not on the shortlist", async () => {
     const shortlist = await context.seedShortlist({ games: [{ bggId: CATAN }] });
     const deviceToken = newDeviceToken();
     await joinAs(shortlist.shareToken, deviceToken);
 
-    const response = await putInterest(shortlist.shareToken, AZUL, deviceToken, true);
+    const response = await putVote(shortlist.shareToken, AZUL, deviceToken, 1);
 
     expect(response.status).toBe(404);
-    expect(await countRows(interests)).toBe(0);
+    expect(await countRows(votes)).toBe(0);
   });
 
-  it("answers 400 when interested is not a boolean", async () => {
+  for (const [label, vote] of [
+    ["a string", "up"],
+    ["0", 0],
+    ["2", 2],
+    ["a missing vote", undefined],
+  ] as const) {
+    it(`answers 400 when the vote is ${label}`, async () => {
+      const shortlist = await context.seedShortlist();
+      const deviceToken = newDeviceToken();
+      await joinAs(shortlist.shareToken, deviceToken);
+
+      const response = await context.request(
+        `/api/share/${shortlist.shareToken}/games/${CATAN}/vote`,
+        { method: "PUT", deviceToken, body: { vote } },
+      );
+
+      expect(response.status).toBe(400);
+      expect(await countRows(votes)).toBe(0);
+    });
+  }
+
+  it("rejects an invalid vote in the database function", async () => {
     const shortlist = await context.seedShortlist();
     const deviceToken = newDeviceToken();
     await joinAs(shortlist.shareToken, deviceToken);
 
-    const response = await context.request(
-      `/api/share/${shortlist.shareToken}/interests/${CATAN}`,
-      { method: "PUT", deviceToken, body: { interested: "yes" } },
+    const code = await postgresErrorCodeOf(() =>
+      asAnon(context.db, (tx) =>
+        tx.execute(
+          sql`select bg_shortlist_api.set_vote(${shortlist.shareToken}, ${deviceToken}, ${CATAN}::integer, 5::smallint)`,
+        ),
+      ),
     );
 
-    expect(response.status).toBe(400);
+    expect(code).toBe("22023");
+    expect(await countRows(votes)).toBe(0);
   });
 });
 

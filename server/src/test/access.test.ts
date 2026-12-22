@@ -13,7 +13,7 @@ const APP_TABLES = [
   "shortlists",
   "shortlist_games",
   "participants",
-  "interests",
+  "votes",
 ] as const;
 
 const BGG_TABLES = ["games", "game_names", "collection_items", "users"] as const;

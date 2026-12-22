@@ -9,6 +9,7 @@ import {
   pgRole,
   pgSchema,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -186,19 +187,21 @@ export const participants = bgShortlist
   )
   .enableRLS();
 
-export const interests = bgShortlist
+export const votes = bgShortlist
   .table(
-    "interests",
+    "votes",
     {
       participantId: uuid("participant_id")
         .notNull()
         .references(() => participants.id, { onDelete: "cascade" }),
       bggId: integer("bgg_id").notNull(),
+      vote: smallint("vote").notNull(),
       createdAt: createdAt(),
     },
     (table) => [
       primaryKey({ columns: [table.participantId, table.bggId] }),
-      allowAuthenticated("interests"),
+      check("votes_vote_is_up_or_down", sql`${table.vote} in (-1, 1)`),
+      allowAuthenticated("votes"),
     ],
   )
   .enableRLS();

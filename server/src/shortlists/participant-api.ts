@@ -21,7 +21,13 @@ export type GameSummary = {
   play_count: number;
   last_played_on: string | null;
   acquisition_date: string | null;
+  up_count: number;
+  down_count: number;
+  up_voters: ParticipantSummary[];
+  my_vote: Vote | null;
 };
+
+export type Vote = 1 | -1;
 
 export type ShortlistView =
   | { status: "draft"; name: string }
@@ -34,7 +40,6 @@ export type ShortlistView =
       note: string | null;
       games: GameSummary[];
       participants: ParticipantSummary[];
-      interests: { participant_id: string; bgg_id: number }[];
       me: ParticipantSummary | null;
     };
 
@@ -86,17 +91,17 @@ export function renameParticipant(
   );
 }
 
-export function setInterest(
+export function setVote(
   db: Database,
   shareToken: string,
   deviceToken: string,
   bggId: number,
-  interested: boolean,
+  vote: Vote | null,
 ) {
   return asAnon(db, (transaction) =>
     callFunction<boolean>(
       transaction,
-      sql`select bg_shortlist_api.set_interest(${shareToken}, ${deviceToken}, ${bggId}::integer, ${interested}::boolean) as result`,
+      sql`select bg_shortlist_api.set_vote(${shareToken}, ${deviceToken}, ${bggId}::integer, ${vote}::smallint) as result`,
     ),
   );
 }

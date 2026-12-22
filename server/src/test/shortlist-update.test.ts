@@ -332,7 +332,7 @@ describe("applying an update", () => {
     await organizer.post(`/api/shortlists/${created.id}/update`);
 
     const detail = await helpers.readDetail(created.id);
-    expect(detail.games.find((game) => game.bggId === BRAVO)?.votes).toBe(1);
+    expect(detail.games.find((game) => game.bggId === BRAVO)?.upCount).toBe(1);
   });
 
   it("keeps the marks of a game that an update removed, hidden", async () => {

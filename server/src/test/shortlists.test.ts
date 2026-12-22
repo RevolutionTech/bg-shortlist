@@ -527,7 +527,7 @@ describe("the details of a shortlist", () => {
     expect(response.status).toBe(404);
   });
 
-  it("sorts by votes, most first, then by name", async () => {
+  it("sorts by score, best first, then by name", async () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
     await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [CHARLIE, BRAVO]);
@@ -535,11 +535,26 @@ describe("the details of a shortlist", () => {
 
     const detail = await helpers.readDetail(created.id);
 
-    expect(detail.games.map((game) => [game.name, game.votes])).toEqual([
+    expect(detail.games.map((game) => [game.name, game.score])).toEqual([
       ["Charlie", 2],
       ["Bravo", 1],
       ["Alpha", 0],
     ]);
+  });
+
+  it("puts the game with fewer thumbs down first when two scores are equal", async () => {
+    const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
+    await helpers.open(created.id);
+    // Alpha: 2 up, 1 down (score 1). Bravo: 1 up, 0 down (score 1). Charlie: 0 (score 0).
+    await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: 1, [BRAVO]: 1 });
+    await helpers.joinAndVote(created.shareToken, "Robin", { [ALPHA]: 1 });
+    await helpers.joinAndVote(created.shareToken, "Kim", { [ALPHA]: -1 });
+
+    const best = await helpers.readDetail(created.id, "?sort=votes&dir=desc");
+    const worst = await helpers.readDetail(created.id, "?sort=votes&dir=asc");
+
+    expect(best.games.map((game) => game.name)).toEqual(["Bravo", "Alpha", "Charlie"]);
+    expect(worst.games.map((game) => game.name)).toEqual(["Charlie", "Alpha", "Bravo"]);
   });
 
   it("sorts by the sorts of the games search, with missing values last in both directions", async () => {
