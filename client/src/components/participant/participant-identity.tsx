@@ -130,7 +130,7 @@ export function ParticipantIdentity({
         isWorking={isJoining}
         onSubmit={onJoin}
       />
-      <p className="text-sm text-muted-foreground">Enter your name to mark the games you want.</p>
+      <p className="text-sm text-muted-foreground">Enter your name to vote on the games.</p>
       {joinErrorMessage && (
         <p role="alert" className="text-sm text-destructive">
           {joinErrorMessage}
