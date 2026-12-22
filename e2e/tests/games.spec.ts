@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { openFilterEditor, readGameCount, resetOrganizerData, signIn } from "./helpers";
+import {
+  createSavedFilterViaApi,
+  openFilterEditor,
+  organizerApi,
+  readGameCount,
+  resetOrganizerData,
+  signIn,
+} from "./helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await resetOrganizerData(request);
@@ -86,6 +93,41 @@ test("a saved filter can use another one, and cannot be deleted while it is used
   await expect(dialog.getByText("Used by these saved filters")).toBeVisible();
   await expect(dialog.getByText("Owned, in a list")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Delete filter" })).toHaveCount(0);
+});
+
+test("a starred saved filter comes first, also after a reload", async ({ page, request }) => {
+  const organizer = await organizerApi(request);
+  const definition = {
+    version: 1,
+    root: { kind: "group", operator: "and", not: false, children: [] },
+  };
+  await createSavedFilterViaApi(organizer, "E2E alpha", definition);
+  await createSavedFilterViaApi(organizer, "E2E zulu", definition);
+  await page.reload();
+  const editor = await openFilterEditor(page);
+
+  await editor.getByRole("button", { name: "Saved filters" }).click();
+  await page.getByRole("menuitem", { name: "Open saved filter…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Open a saved filter" });
+  await dialog
+    .getByRole("listitem")
+    .filter({ hasText: "E2E zulu" })
+    .getByRole("button", { name: "Add E2E zulu to favourites" })
+    .click();
+  await expect(dialog.getByRole("listitem").first()).toContainText("E2E zulu");
+  await expect(
+    dialog.getByRole("button", { name: "Remove E2E zulu from favourites" }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  await page.reload();
+  const reloadedEditor = await openFilterEditor(page);
+  await reloadedEditor.getByRole("button", { name: "Saved filters" }).click();
+  await page.getByRole("menuitem", { name: "Open saved filter…" }).click();
+  const reloadedDialog = page.getByRole("dialog", { name: "Open a saved filter" });
+  await expect(reloadedDialog.getByRole("listitem").first()).toContainText("E2E zulu");
+  await expect(
+    reloadedDialog.getByRole("button", { name: "Remove E2E zulu from favourites" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("sorts by year, shows the grid, and searches by an alternate name", async ({ page }) => {

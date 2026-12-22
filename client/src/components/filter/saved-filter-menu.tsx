@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { readSuccess } from "@/lib/api-error";
-import { type SavedFilter, type SavedFilterSummary, useApi } from "@/lib/queries";
+import { type SavedFilter, type SavedFilterSummary, useApi, useSetFavourite } from "@/lib/queries";
 import { SavedFilterPickerDialog } from "./pick-dialogs";
 import { DeleteDialog, describeSaveError, NameDialog } from "./saved-filter-dialogs";
 
@@ -40,6 +40,7 @@ export function SavedFilterMenu({
   const api = useApi();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const setFavourite = useSetFavourite();
 
   const nameOf = (id: string) =>
     savedFilters.find((filter) => filter.id === id)?.name ?? loadedFilter?.name ?? "this filter";
@@ -171,6 +172,10 @@ export function SavedFilterMenu({
           filters={savedFilters}
           isLoading={isLoadingSavedFilters}
           onPick={openFilter}
+          onToggleFavourite={(filter) =>
+            setFavourite.mutate({ id: filter.id, favourite: !filter.isFavourite })
+          }
+          favouriteFailed={setFavourite.isError}
           onClose={() => setDialog(null)}
         />
       )}
