@@ -148,6 +148,7 @@ export async function generatePerfData(sql: postgres.Sql, seed = 20260101) {
     played_on: `20${random.integer(10, 24)}-0${random.integer(1, 9)}-1${random.integer(0, 9)}`,
     quantity: random.integer(1, 4),
     location: random.chance(0.05) ? null : random.pick(LOCATIONS),
+    player_count: random.chance(0.01) ? null : random.integer(1, 8),
   }));
   await insertInBatches(sql, "bgg.plays", plays);
 

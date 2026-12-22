@@ -103,7 +103,8 @@ create table bgg.plays (
   bgg_id integer not null references bgg.games (bgg_id) on delete cascade,
   played_on date,
   quantity integer not null default 1,
-  location text
+  location text,
+  player_count smallint check (player_count > 0)
 );
 create index plays_bgg_id_idx on bgg.plays using btree (bgg_id);
 create index plays_username_idx on bgg.plays using btree (username);

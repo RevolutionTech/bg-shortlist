@@ -187,23 +187,24 @@ insert into bgg.collection_items (
   (155, 'LucasConnors', 900505, true, false, false, false, false, false, false, false, 10.0, null, '2019-09-09'),
   (156, 'LucasConnors', 900506, true, false, false, false, false, false, false, false, null, null, null);
 
-insert into bgg.plays (play_id, username, bgg_id, played_on, quantity, location) values
-  (1001, 'LucasConnors', 900401, '2023-01-01', 1, 'Home'),
-  (1002, 'LucasConnors', 900402, '2023-01-02', 3, 'Home'),
-  (1003, 'LucasConnors', 900403, '2023-01-03', 2, 'Home'),
-  (1004, 'LucasConnors', 900403, '2023-01-04', 1, 'Cafe'),
-  (1005, 'LucasConnors', 900404, '2023-01-05', 1, 'Cafe'),
-  (1006, 'OtherPerson', 900406, '2023-01-06', 4, 'Home'),
-  (1007, 'LucasConnors', 900407, '2023-01-07', 2, 'Home'),
-  (1008, 'LucasConnors', 900407, '2023-01-08', 3, 'Home'),
-  (1009, 'LucasConnors', 900408, '2023-01-09', 2, null),
-  (1051, 'LucasConnors', 900501, '2023-01-01', 2, 'Home'),
-  (1052, 'LucasConnors', 900501, '2023-03-03', 1, 'Home'),
-  (1053, 'LucasConnors', 900502, '2022-02-02', 1, 'Home'),
-  (1054, 'LucasConnors', 900504, '2022-02-02', 1, 'Home'),
-  (1055, 'LucasConnors', 900505, '2024-01-01', 6, 'Home'),
-  (1056, 'LucasConnors', 900505, '2024-04-04', 4, 'Cafe'),
-  (1057, 'OtherPerson', 900506, '2024-05-05', 9, 'Home');
+insert into bgg.plays (play_id, username, bgg_id, played_on, quantity, location, player_count) values
+  (1001, 'LucasConnors', 900401, '2023-01-01', 1, 'Home', 2),
+  (1002, 'LucasConnors', 900402, '2023-01-02', 3, 'Home', 4),
+  (1003, 'LucasConnors', 900403, '2023-01-03', 2, 'Home', 4),
+  (1004, 'LucasConnors', 900403, '2023-01-04', 1, 'Cafe', 2),
+  (1005, 'LucasConnors', 900404, '2023-01-05', 1, 'Cafe', 3),
+  (1006, 'OtherPerson', 900406, '2023-01-06', 4, 'Home', 4),
+  (1007, 'LucasConnors', 900407, '2023-01-07', 2, 'Home', 4),
+  (1008, 'LucasConnors', 900407, '2023-01-08', 3, 'Home', 5),
+  -- No date and no player count: the play of a game that was logged without them.
+  (1009, 'LucasConnors', 900408, null, 2, null, null),
+  (1051, 'LucasConnors', 900501, '2023-01-01', 2, 'Home', 3),
+  (1052, 'LucasConnors', 900501, '2023-03-03', 1, 'Home', 4),
+  (1053, 'LucasConnors', 900502, '2022-02-02', 1, 'Home', 2),
+  (1054, 'LucasConnors', 900504, '2022-02-02', 1, 'Home', 2),
+  (1055, 'LucasConnors', 900505, '2024-01-01', 6, 'Home', 5),
+  (1056, 'LucasConnors', 900505, '2024-04-04', 4, 'Cafe', 3),
+  (1057, 'OtherPerson', 900506, '2024-05-05', 9, 'Home', 6);
 
 -- Polls: the votes are best, recommended and not recommended.
 insert into bgg.player_count_votes (
