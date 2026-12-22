@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+
+# Playwright output.
+playwright-report/
+test-results/
+blob-report/
+
+# Vercel CLI project link and build output.
+.vercel/

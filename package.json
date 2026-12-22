@@ -1,0 +1,28 @@
+{
+  "name": "bg-shortlist",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --recursive --parallel dev",
+    "build": "pnpm --recursive build",
+    "typecheck": "pnpm --recursive typecheck",
+    "test": "pnpm --recursive test",
+    "test:e2e": "pnpm --filter @bg-shortlist/e2e test:e2e",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "db:start": "supabase start -x imgproxy,vector,logflare,mailpit,postgres-meta,studio",
+    "db:stop": "supabase stop",
+    "db:setup": "pnpm --filter @bg-shortlist/server db:setup",
+    "db:generate": "pnpm --filter @bg-shortlist/server db:generate",
+    "db:migrate": "pnpm --filter @bg-shortlist/server db:migrate",
+    "organizer:create-test": "pnpm --filter @bg-shortlist/server organizer:create-test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.6",
+    "typescript": "^7.0.2"
+  }
+}
