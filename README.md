@@ -66,5 +66,6 @@ Setup scripts refuse to run on a host other than localhost.
 | `pnpm db:setup`                  | Rebuild the dev and E2E databases                   |
 | `pnpm db:setup -- --generated`   | Same, and add 20,000 generated games to the dev one |
 | `pnpm db:generate`               | Generate a migration from `server/src/db/schema.ts` |
+| `pnpm db:migrate`                | Apply migrations to the database of `DATABASE_URL`  |
 
-See `AGENTS.md` for the repo layout and rules, and `docs/decisions/` for the reasons behind the design.
+See `docs/deployment.md` for how to deploy. See `AGENTS.md` for the repo layout and rules, and `docs/decisions/` for the reasons behind the design.
