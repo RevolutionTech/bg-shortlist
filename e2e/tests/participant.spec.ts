@@ -2,6 +2,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
   addGameViaApi,
   createShortlistViaApi,
+  joinViaApi,
   makePastViaApi,
   openShortlistViaApi,
   organizerApi,
@@ -47,11 +48,16 @@ async function joinWithName(page: Page, name: string) {
   await expect(page.getByRole("region", { name: "Your name" })).toContainText(`You:${name}`);
 }
 
+const thumbsUp = (page: Page, gameName: string) =>
+  page.getByRole("button", { name: `Thumbs up for ${gameName}` });
+const thumbsDown = (page: Page, gameName: string) =>
+  page.getByRole("button", { name: `Thumbs down for ${gameName}` });
+
 function card(page: Page, gameName: string) {
   return page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: gameName }) });
 }
 
-test("two people join, mark games, see each other's marks and a new name", async ({
+test("two people join, vote on games, see each other's thumbs up and a new name", async ({
   page,
   browser,
   request,
@@ -62,15 +68,19 @@ test("two people join, mark games, see each other's marks and a new name", async
   await expect(page.getByRole("heading", { name: "E2E participants" })).toBeVisible();
   await expect(page.getByText("BG Shortlist", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Interested in Catan" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Thumbs up for Catan" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Thumbs down for Catan" })).toBeDisabled();
   await joinWithName(page, "Ann");
 
-  const catanToggle = page.getByRole("button", { name: "Interested in Catan" });
-  const box = await catanToggle.boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(44);
-  await catanToggle.click();
-  await expect(catanToggle).toHaveAttribute("aria-pressed", "true");
-  await expect(card(page, "Catan").getByText("1 vote")).toBeVisible();
+  const catanThumbsUp = thumbsUp(page, "Catan");
+  for (const button of [catanThumbsUp, thumbsDown(page, "Catan")]) {
+    const box = await button.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(40);
+    expect(box?.width).toBeGreaterThanOrEqual(40);
+  }
+  await catanThumbsUp.click();
+  await expect(catanThumbsUp).toHaveAttribute("aria-pressed", "true");
+  await expect(catanThumbsUp).toContainText("1");
 
   const widths = await page.evaluate(() => ({
     page: document.documentElement.scrollWidth,
@@ -80,13 +90,13 @@ test("two people join, mark games, see each other's marks and a new name", async
 
   const second = await newVisitor(browser, page);
   await second.page.goto(`/s/${shortlist.shareToken}`);
-  await expect(card(second.page, "Catan").getByText("1 vote")).toBeVisible();
+  await expect(thumbsUp(second.page, "Catan")).toContainText("1");
   await expect(
-    card(second.page, "Catan").getByRole("list", { name: "Voters for Catan" }),
+    card(second.page, "Catan").getByRole("list", { name: "Thumbs up from Catan" }),
   ).toContainText("Ann");
   await joinWithName(second.page, "Bo");
-  await second.page.getByRole("button", { name: "Interested in Catan" }).click();
-  await expect(card(second.page, "Catan").getByText("2 votes")).toBeVisible();
+  await thumbsUp(second.page, "Catan").click();
+  await expect(thumbsUp(second.page, "Catan")).toContainText("2");
 
   await page.getByRole("button", { name: "Change" }).click();
   await page.getByRole("textbox", { name: "Your name" }).fill("Anna");
@@ -95,29 +105,77 @@ test("two people join, mark games, see each other's marks and a new name", async
 
   await second.page.reload();
   await expect(
-    card(second.page, "Catan").getByRole("list", { name: "Voters for Catan" }),
+    card(second.page, "Catan").getByRole("list", { name: "Thumbs up from Catan" }),
   ).toContainText("Anna");
-  await expect(card(second.page, "Catan").getByText("2 votes")).toBeVisible();
+  await expect(thumbsUp(second.page, "Catan")).toContainText("2");
   // The second visitor is back without typing a name: the browser remembers it.
   await expect(second.page.getByRole("region", { name: "Your name" })).toContainText("You:Bo");
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "Interested in Catan" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(thumbsUp(page, "Catan")).toHaveAttribute("aria-pressed", "true");
   await second.context.close();
 });
 
-test("keeps the order after a mark and sorts again when the sort changes", async ({
+test("a thumbs down shows only as a number, and a switch or a second press changes the vote", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const shortlist = await createOpenShortlist(request, "E2E thumbs down", { bggIds: [CATAN] });
+  await page.goto(`/s/${shortlist.shareToken}`);
+  await joinWithName(page, "Ann");
+
+  await thumbsDown(page, "Catan").click();
+  await expect(thumbsDown(page, "Catan")).toHaveAttribute("aria-pressed", "true");
+  await expect(thumbsDown(page, "Catan")).toContainText("1");
+
+  const other = await newVisitor(browser, page);
+  await other.page.goto(`/s/${shortlist.shareToken}`);
+  await expect(thumbsDown(other.page, "Catan")).toContainText("1");
+  await expect(card(other.page, "Catan")).not.toContainText("Ann");
+  await other.context.close();
+
+  await thumbsUp(page, "Catan").click();
+  await expect(thumbsUp(page, "Catan")).toHaveAttribute("aria-pressed", "true");
+  await expect(thumbsDown(page, "Catan")).toContainText("0");
+
+  await thumbsUp(page, "Catan").click();
+  await expect(thumbsUp(page, "Catan")).toHaveAttribute("aria-pressed", "false");
+  await expect(thumbsUp(page, "Catan")).toContainText("0");
+});
+
+test("two people vote and the order follows the score, then fewer thumbs down", async ({
+  page,
+  request,
+}) => {
+  const organizer = await organizerApi(request);
+  const shortlist = await createShortlistViaApi(organizer, "E2E score order", {
+    filter: yearFilter(2020),
+  });
+  for (const bggId of [CATAN, AZUL]) await addGameViaApi(organizer, shortlist.id, bggId);
+  await openShortlistViaApi(organizer, shortlist.id);
+  // Azul: 2 up, 1 down (score 1). Catan: 1 up (score 1). "Year 2020": 1 down (score -1).
+  await joinViaApi(request, shortlist.shareToken, "Bo", [CATAN, AZUL]);
+  await joinViaApi(request, shortlist.shareToken, "Cy", [AZUL]);
+  await joinViaApi(request, shortlist.shareToken, "Di", [], [AZUL, 900115]);
+
+  await page.goto(`/s/${shortlist.shareToken}`);
+
+  const names = () =>
+    page.getByRole("list", { name: "Games" }).getByRole("heading").allTextContents();
+  // Catan comes before Azul although it is later by name: it has fewer thumbs down.
+  await expect.poll(names).toEqual(["Catan", "Azul", "Year 2020"]);
+});
+
+test("keeps the order after a vote and sorts again when the sort changes", async ({
   page,
   request,
 }) => {
   const shortlist = await createOpenShortlist(request, "E2E sorting");
   await page.goto(`/s/${shortlist.shareToken}`);
   await joinWithName(page, "Ann");
-  await page.getByRole("button", { name: "Interested in Catan" }).click();
-  await expect(card(page, "Catan").getByText("1 vote")).toBeVisible();
+  await thumbsUp(page, "Catan").click();
+  await expect(thumbsUp(page, "Catan")).toContainText("1");
 
   const names = () =>
     page.getByRole("list", { name: "Games" }).getByRole("heading").allTextContents();
@@ -151,18 +209,19 @@ test("shows the results of a past shortlist and no way to change them", async ({
   const shortlist = await createOpenShortlist(request, "E2E past");
   await page.goto(`/s/${shortlist.shareToken}`);
   await joinWithName(page, "Ann");
-  await page.getByRole("button", { name: "Interested in Catan" }).click();
-  await expect(card(page, "Catan").getByText("1 vote")).toBeVisible();
+  await thumbsUp(page, "Catan").click();
+  await expect(thumbsUp(page, "Catan")).toContainText("1");
   await makePastViaApi(shortlist.organizer, shortlist.id);
 
   await page.reload();
 
   await expect(page.getByText(/This event is over/)).toBeVisible();
-  await expect(card(page, "Catan").getByText("1 vote")).toBeVisible();
-  await expect(card(page, "Catan").getByRole("list", { name: "Voters for Catan" })).toContainText(
-    "Ann",
-  );
-  await expect(page.getByRole("button", { name: /Interested in/ })).toHaveCount(0);
+  await expect(thumbsUp(page, "Catan")).toContainText("1");
+  await expect(thumbsUp(page, "Catan")).toBeDisabled();
+  await expect(thumbsDown(page, "Catan")).toBeDisabled();
+  await expect(
+    card(page, "Catan").getByRole("list", { name: "Thumbs up from Catan" }),
+  ).toContainText("Ann");
   await expect(page.getByRole("textbox", { name: "Your name" })).toHaveCount(0);
 });
 

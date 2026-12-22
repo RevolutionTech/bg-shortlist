@@ -1,4 +1,4 @@
-import { ImageOffIcon } from "lucide-react";
+import { ImageOffIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import { useState } from "react";
 import { ParticipantTag } from "@/components/shortlists/participant-dot";
 import { Button } from "@/components/ui/button";
@@ -9,11 +9,9 @@ import {
   sortValueText,
   yearText,
 } from "@/games/game-display";
-import type { ShareGame, ShareParticipant } from "@/lib/participant-queries";
+import type { MyVote, ShareGame } from "@/lib/participant-queries";
 import type { GameSummary } from "@/lib/queries";
 import type { ShareSort } from "@/participant/share-search-params";
-
-export type GameWithVotes = { game: ShareGame; voters: ShareParticipant[] };
 
 /** The shape that the shared display helpers of the games page read. */
 function asGameSummary(game: ShareGame): GameSummary {
@@ -60,22 +58,50 @@ function GameImage({ game }: { game: ShareGame }) {
   );
 }
 
-function GameCard({
-  entry,
-  sort,
-  isMarked,
-  canMark,
-  isReadOnly,
-  onToggle,
+function VoteButton({
+  game,
+  direction,
+  isDisabled,
+  onVote,
 }: {
-  entry: GameWithVotes;
-  sort: ShareSort;
-  isMarked: boolean;
-  canMark: boolean;
-  isReadOnly: boolean;
-  onToggle: () => void;
+  game: ShareGame;
+  direction: "up" | "down";
+  isDisabled: boolean;
+  onVote: (vote: MyVote) => void;
 }) {
-  const { game, voters } = entry;
+  const value = direction === "up" ? 1 : -1;
+  const isPressed = game.my_vote === value;
+  const count = direction === "up" ? game.up_count : game.down_count;
+  const Icon = direction === "up" ? ThumbsUpIcon : ThumbsDownIcon;
+  return (
+    <Button
+      type="button"
+      variant={isPressed ? "default" : "outline"}
+      aria-pressed={isPressed}
+      aria-label={`Thumbs ${direction} for ${game.name}`}
+      disabled={isDisabled}
+      onClick={() => onVote(isPressed ? null : value)}
+      className="h-11 min-w-20 flex-1 gap-2 text-base tabular-nums"
+    >
+      <Icon aria-hidden="true" className="size-5" />
+      {count}
+    </Button>
+  );
+}
+
+function GameCard({
+  game,
+  sort,
+  canVote,
+  isReadOnly,
+  onVote,
+}: {
+  game: ShareGame;
+  sort: ShareSort;
+  canVote: boolean;
+  isReadOnly: boolean;
+  onVote: (vote: MyVote) => void;
+}) {
   const summary = asGameSummary(game);
   const sortValue = sort === "votes" ? null : sortValueText(summary, sort);
   return (
@@ -95,65 +121,60 @@ function GameCard({
               {SORT_LABELS[sort]}: {sortValue}
             </p>
           )}
-          <p className="text-sm font-medium tabular-nums">
-            {voters.length} {voters.length === 1 ? "vote" : "votes"}
-          </p>
         </div>
       </div>
-      {voters.length > 0 && (
-        <ul aria-label={`Voters for ${game.name}`} className="flex flex-wrap gap-x-3 gap-y-0.5">
-          {voters.map((voter) => (
+      {game.up_voters.length > 0 && (
+        <ul aria-label={`Thumbs up from ${game.name}`} className="flex flex-wrap gap-x-3 gap-y-0.5">
+          {game.up_voters.map((voter) => (
             <li key={voter.id}>
               <ParticipantTag name={voter.name} color={voter.color} />
             </li>
           ))}
         </ul>
       )}
-      {!isReadOnly && (
-        <Button
-          type="button"
-          variant={isMarked ? "default" : "outline"}
-          aria-pressed={isMarked}
-          aria-label={`Interested in ${game.name}`}
-          disabled={!canMark}
-          onClick={onToggle}
-          className="h-11 w-full text-base"
-        >
-          Interested
-        </Button>
-      )}
+      <div className="flex gap-2">
+        <VoteButton
+          game={game}
+          direction="up"
+          isDisabled={!canVote || isReadOnly}
+          onVote={onVote}
+        />
+        <VoteButton
+          game={game}
+          direction="down"
+          isDisabled={!canVote || isReadOnly}
+          onVote={onVote}
+        />
+      </div>
     </li>
   );
 }
 
 export function ParticipantGameList({
-  entries,
+  games,
   sort,
-  markedIds,
-  canMark,
+  canVote,
   isReadOnly,
-  onToggle,
+  onVote,
 }: {
-  entries: GameWithVotes[];
+  games: ShareGame[];
   sort: ShareSort;
-  markedIds: Set<number>;
   /** False before the person joins. */
-  canMark: boolean;
-  /** A past shortlist shows the results and no toggles. */
+  canVote: boolean;
+  /** A past shortlist shows the results and disables the buttons. */
   isReadOnly: boolean;
-  onToggle: (game: ShareGame) => void;
+  onVote: (game: ShareGame, vote: MyVote) => void;
 }) {
   return (
     <ul aria-label="Games" className="flex flex-col gap-3">
-      {entries.map((entry) => (
+      {games.map((game) => (
         <GameCard
-          key={entry.game.bgg_id}
-          entry={entry}
+          key={game.bgg_id}
+          game={game}
           sort={sort}
-          isMarked={markedIds.has(entry.game.bgg_id)}
-          canMark={canMark}
+          canVote={canVote}
           isReadOnly={isReadOnly}
-          onToggle={() => onToggle(entry.game)}
+          onVote={(vote) => onVote(game, vote)}
         />
       ))}
     </ul>

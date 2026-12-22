@@ -3,11 +3,12 @@ import { SortControl } from "@/components/shortlists/sort-control";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-error";
 import {
+  type MyVote,
   type OpenShareView,
   type ShareGame,
   useJoinShortlist,
   useRenameParticipant,
-  useSetInterest,
+  useSetVote,
   useShareView,
 } from "@/lib/participant-queries";
 import { readLocalParticipant } from "@/participant/local-participant";
@@ -20,7 +21,7 @@ import {
 import { sortGames } from "@/participant/sort-games";
 import { useSteadyOrder } from "@/participant/steady-order";
 import { dateRangeText } from "@/shortlists/shortlist-display";
-import { type GameWithVotes, ParticipantGameList } from "./participant-game-list";
+import { ParticipantGameList } from "./participant-game-list";
 import { ParticipantIdentity } from "./participant-identity";
 
 function PageFrame({ children }: { children: React.ReactNode }) {
@@ -55,8 +56,8 @@ export function SharedShortlistPage({
   const view = useShareView(shareToken, stored.deviceToken);
   const join = useJoinShortlist(shareToken, stored.deviceToken);
   const rename = useRenameParticipant(shareToken, stored.deviceToken);
-  const setInterest = useSetInterest(shareToken, stored.deviceToken);
-  const [markErrorMessage, setMarkErrorMessage] = useState<string | null>(null);
+  const setVote = useSetVote(shareToken, stored.deviceToken);
+  const [voteErrorMessage, setVoteErrorMessage] = useState<string | null>(null);
   const hasTriedSavedName = useRef(false);
 
   const data = view.data;
@@ -124,14 +125,14 @@ export function SharedShortlistPage({
             />
           ) : null
         }
-        markErrorMessage={markErrorMessage}
-        onToggle={(game, isMarked) => {
-          setMarkErrorMessage(null);
-          setInterest.mutate(
-            { bggId: game.bgg_id, interested: !isMarked },
+        voteErrorMessage={voteErrorMessage}
+        onVote={(game, vote) => {
+          setVoteErrorMessage(null);
+          setVote.mutate(
+            { bggId: game.bgg_id, vote, previousVote: game.my_vote },
             {
               onError: () =>
-                setMarkErrorMessage(`Could not save your mark for ${game.name}. Try again.`),
+                setVoteErrorMessage(`Could not save your vote for ${game.name}. Try again.`),
             },
           );
         }}
@@ -145,57 +146,38 @@ function OpenOrPastShortlist({
   search,
   onSearchChange,
   identity,
-  markErrorMessage,
-  onToggle,
+  voteErrorMessage,
+  onVote,
 }: {
   view: OpenShareView;
   search: ShareSearchParams;
   onSearchChange: (search: ShareSearchParams) => void;
   identity: React.ReactNode;
-  markErrorMessage: string | null;
-  onToggle: (game: ShareGame, isMarked: boolean) => void;
+  voteErrorMessage: string | null;
+  onVote: (game: ShareGame, vote: MyVote) => void;
 }) {
   const sort: ShareSort = search.sort ?? "votes";
   const direction: ShareDirection = search.dir ?? defaultDirectionOf(sort);
   const isPast = view.status === "past";
 
-  const liveEntries = useMemo(() => {
-    const participantById = new Map(view.participants.map((person) => [person.id, person]));
-    const votersByGame = new Map<number, GameWithVotes["voters"]>();
-    for (const interest of view.interests) {
-      const person = participantById.get(interest.participant_id);
-      if (!person) continue;
-      votersByGame.set(interest.bgg_id, [...(votersByGame.get(interest.bgg_id) ?? []), person]);
-    }
-    const withVotes: GameWithVotes[] = view.games.map((game) => ({
-      game,
-      voters: votersByGame.get(game.bgg_id) ?? [],
-    }));
-    const sorted = sortGames(
-      withVotes.map((entry) => entry.game),
-      (game) => votersByGame.get(game.bgg_id)?.length ?? 0,
-      sort,
-      direction,
-    );
-    const byId = new Map(withVotes.map((entry) => [entry.game.bgg_id, entry]));
-    return sorted.flatMap((game) => byId.get(game.bgg_id) ?? []);
-  }, [view.games, view.participants, view.interests, sort, direction]);
+  const liveGames = useMemo(
+    () =>
+      sortGames(
+        view.games,
+        (game) => ({ up: game.up_count, down: game.down_count }),
+        sort,
+        direction,
+      ),
+    [view.games, sort, direction],
+  );
   const steadyIds = useSteadyOrder(
-    liveEntries.map((entry) => entry.game.bgg_id),
+    liveGames.map((game) => game.bgg_id),
     `${sort}:${direction}`,
   );
-  const entries = useMemo(() => {
-    const byId = new Map(liveEntries.map((entry) => [entry.game.bgg_id, entry]));
+  const games = useMemo(() => {
+    const byId = new Map(liveGames.map((game) => [game.bgg_id, game]));
     return steadyIds.flatMap((id) => byId.get(id) ?? []);
-  }, [liveEntries, steadyIds]);
-
-  const markedIds = new Set(
-    view.me
-      ? view.interests
-          .filter((interest) => interest.participant_id === view.me?.id)
-          .map((interest) => interest.bgg_id)
-      : [],
-  );
+  }, [liveGames, steadyIds]);
 
   return (
     <>
@@ -210,7 +192,7 @@ function OpenOrPastShortlist({
 
       {isPast && (
         <p className="rounded-lg bg-muted p-2 text-sm">
-          This event is over. You can see the results, but you cannot change your marks.
+          This event is over. You can see the results, but you cannot change your votes.
         </p>
       )}
       {identity}
@@ -227,21 +209,20 @@ function OpenOrPastShortlist({
         }
       />
 
-      {markErrorMessage && (
+      {voteErrorMessage && (
         <p role="alert" className="text-sm text-destructive">
-          {markErrorMessage}
+          {voteErrorMessage}
         </p>
       )}
       {view.games.length === 0 ? (
         <p className="py-6 text-center text-muted-foreground">No games in this shortlist.</p>
       ) : (
         <ParticipantGameList
-          entries={entries}
+          games={games}
           sort={sort}
-          markedIds={markedIds}
-          canMark={view.me !== null}
+          canVote={view.me !== null}
           isReadOnly={isPast}
-          onToggle={(game) => onToggle(game, markedIds.has(game.bgg_id))}
+          onVote={onVote}
         />
       )}
     </>

@@ -16,12 +16,13 @@ export type SortableGame = {
   acquisition_date: string | null;
 };
 
+/** The thumbs of one game. The score is up minus down. */
+export type Ballots = { up: number; down: number };
+
 type SortKey = number | string | null;
 
-function keyOf(game: SortableGame, votes: number, sort: ShareSort): SortKey {
+function keyOf(game: SortableGame, sort: Exclude<ShareSort, "votes">): SortKey {
   switch (sort) {
-    case "votes":
-      return votes;
     case "name":
       return game.name;
     case "year":
@@ -51,18 +52,28 @@ const byName = (first: SortableGame, second: SortableGame) =>
 
 /**
  * Sorts a copy of the games. A game with no value for the sort goes last in both directions.
- * Games with the same value are in name order.
+ * Games with the same value are in name order. By votes, the best score comes first, and on a
+ * tie the game with fewer thumbs down comes first. The direction reverses both.
  */
 export function sortGames<Game extends SortableGame>(
   games: readonly Game[],
-  votesOf: (game: Game) => number,
+  ballotsOf: (game: Game) => Ballots,
   sort: ShareSort,
   direction: ShareDirection,
 ): Game[] {
   const sign = direction === "asc" ? 1 : -1;
   return [...games].sort((first, second) => {
-    const firstKey = keyOf(first, votesOf(first), sort);
-    const secondKey = keyOf(second, votesOf(second), sort);
+    if (sort === "votes") {
+      const firstBallots = ballotsOf(first);
+      const secondBallots = ballotsOf(second);
+      const byScore = firstBallots.up - firstBallots.down - (secondBallots.up - secondBallots.down);
+      if (byScore !== 0) return byScore * sign;
+      const byDown = secondBallots.down - firstBallots.down;
+      if (byDown !== 0) return byDown * sign;
+      return byName(first, second);
+    }
+    const firstKey = keyOf(first, sort);
+    const secondKey = keyOf(second, sort);
     if (firstKey === null && secondKey !== null) return 1;
     if (firstKey !== null && secondKey === null) return -1;
     if (firstKey !== null && secondKey !== null && firstKey !== secondKey) {
