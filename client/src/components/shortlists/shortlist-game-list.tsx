@@ -1,4 +1,6 @@
 import { EllipsisIcon, ThumbsDownIcon, ThumbsUpIcon, XIcon } from "lucide-react";
+import { useState } from "react";
+import { GameNameButton, OrganizerGameDetailsDialog } from "@/components/game-details-dialog";
 import { GameThumbnail } from "@/components/game-thumbnail";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,18 +40,22 @@ function RemoveControl({ game, onRemove }: { game: ShortlistGame; onRemove: () =
 function GameRow({
   game,
   canChange,
+  onOpen,
   onRemove,
 }: {
   game: ShortlistGame;
   canChange: boolean;
+  onOpen: () => void;
   onRemove: () => void;
 }) {
   return (
-    <li className="flex items-start gap-3 border-b px-1 py-2.5">
+    <li className="relative isolate flex items-start gap-3 border-b px-1 py-2.5">
       <GameThumbnail imageUrl={game.imageUrl} className="size-14" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-start gap-2">
-          <span className="min-w-0 flex-1 font-medium break-words">{game.name}</span>
+          <span className="min-w-0 flex-1 font-medium break-words">
+            <GameNameButton name={game.name} onClick={onOpen} />
+          </span>
           <fieldset
             className="m-0 flex min-w-0 shrink-0 items-center gap-3 border-0 p-0 text-sm font-medium tabular-nums"
             aria-label={`Votes for ${game.name}`}
@@ -65,7 +71,11 @@ function GameRow({
               {game.downCount}
             </span>
           </fieldset>
-          {canChange && <RemoveControl game={game} onRemove={onRemove} />}
+          {canChange && (
+            <div className="relative z-10">
+              <RemoveControl game={game} onRemove={onRemove} />
+            </div>
+          )}
         </div>
         <p className="text-sm text-muted-foreground">
           {playersText(game)} · {playingTimeText(game)}
@@ -110,16 +120,21 @@ export function ShortlistGameList({
   canChange: boolean;
   onRemove: (game: ShortlistGame) => void;
 }) {
+  const [openGame, setOpenGame] = useState<ShortlistGame | null>(null);
   return (
-    <ul aria-label="Games in the shortlist">
-      {games.map((game) => (
-        <GameRow
-          key={game.bggId}
-          game={game}
-          canChange={canChange}
-          onRemove={() => onRemove(game)}
-        />
-      ))}
-    </ul>
+    <>
+      <ul aria-label="Games in the shortlist">
+        {games.map((game) => (
+          <GameRow
+            key={game.bggId}
+            game={game}
+            canChange={canChange}
+            onOpen={() => setOpenGame(game)}
+            onRemove={() => onRemove(game)}
+          />
+        ))}
+      </ul>
+      {openGame && <OrganizerGameDetailsDialog game={openGame} onClose={() => setOpenGame(null)} />}
+    </>
   );
 }

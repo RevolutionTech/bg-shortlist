@@ -18,6 +18,7 @@ import {
   listShortlists,
   openShortlist,
   removeGame,
+  removeGamesWithoutVotes,
   updateShortlistDetails,
 } from "./shortlist-service";
 import { applyUpdate, checkForUpdate } from "./shortlist-update";
@@ -188,6 +189,19 @@ export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutes
       try {
         await asOrganizer(db, c.get("organizerClaims"), (tx) => removeGame(tx, id, bggId));
         return c.body(null, 204);
+      } catch (error) {
+        const refusal = refusalOf(error);
+        if (refusal) return c.json(refusal.body, refusal.status);
+        throw error;
+      }
+    })
+    .post("/:id/games/remove-without-votes", paramValidator(idParamSchema), async (c) => {
+      const { id } = c.req.valid("param");
+      try {
+        const result = await asOrganizer(db, c.get("organizerClaims"), (tx) =>
+          removeGamesWithoutVotes(tx, id),
+        );
+        return c.json(result, 200);
       } catch (error) {
         const refusal = refusalOf(error);
         if (refusal) return c.json(refusal.body, refusal.status);

@@ -92,6 +92,20 @@
       "when": 1797911303217,
       "tag": "0012_thumbs_vote_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798506530860,
+      "tag": "0013_removed_by",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798506531694,
+      "tag": "0014_game_details",
+      "breakpoints": true
     }
   ]
 }

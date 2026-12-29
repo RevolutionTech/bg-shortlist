@@ -1,6 +1,7 @@
 import type { Sort } from "@bg-shortlist/server/games/sorts";
 import { ImageOffIcon } from "lucide-react";
 import { useState } from "react";
+import { GameNameButton, OrganizerGameDetailsDialog } from "@/components/game-details-dialog";
 import {
   playersText,
   playingTimeText,
@@ -14,11 +15,15 @@ import {
 import type { GamesView } from "@/games/use-view-preference";
 import type { GameSummary } from "@/lib/queries";
 
-function CompactRow({ game, sort }: { game: GameSummary; sort: Sort }) {
+type RowProps = { game: GameSummary; sort: Sort; onOpen: () => void };
+
+function CompactRow({ game, sort, onOpen }: RowProps) {
   const sortValue = sortValueText(game, sort);
   return (
-    <li className="flex items-baseline gap-3 border-b px-1 py-2.5">
-      <span className="min-w-0 flex-1 truncate font-medium">{game.name}</span>
+    <li className="relative flex items-baseline gap-3 border-b px-1 py-2.5">
+      <span className="min-w-0 flex-1 truncate font-medium">
+        <GameNameButton name={game.name} onClick={onOpen} />
+      </span>
       <span className="shrink-0 text-sm text-muted-foreground">{yearText(game)}</span>
       {sortValue !== null && sort !== "year" && (
         <span className="shrink-0 text-sm font-medium tabular-nums">{sortValue}</span>
@@ -27,12 +32,14 @@ function CompactRow({ game, sort }: { game: GameSummary; sort: Sort }) {
   );
 }
 
-function ExpandedRow({ game, sort }: { game: GameSummary; sort: Sort }) {
+function ExpandedRow({ game, sort, onOpen }: RowProps) {
   const sortValue = sortValueText(game, sort);
   return (
-    <li className="flex flex-col gap-1 border-b px-1 py-3">
+    <li className="relative flex flex-col gap-1 border-b px-1 py-3">
       <div className="flex items-baseline gap-3">
-        <span className="min-w-0 flex-1 font-medium break-words">{game.name}</span>
+        <span className="min-w-0 flex-1 font-medium break-words">
+          <GameNameButton name={game.name} onClick={onOpen} />
+        </span>
         <span className="shrink-0 text-sm text-muted-foreground">{yearText(game)}</span>
       </div>
       {sortValue !== null && sort !== "year" && (
@@ -50,11 +57,11 @@ function ExpandedRow({ game, sort }: { game: GameSummary; sort: Sort }) {
   );
 }
 
-function GridCard({ game, sort }: { game: GameSummary; sort: Sort }) {
+function GridCard({ game, sort, onOpen }: RowProps) {
   const sortValue = sortValueText(game, sort);
   const [hasImageFailed, setHasImageFailed] = useState(false);
   return (
-    <li className="flex flex-col gap-1.5">
+    <li className="relative flex flex-col gap-1.5">
       {game.imageUrl && !hasImageFailed ? (
         <img
           src={game.imageUrl}
@@ -72,7 +79,9 @@ function GridCard({ game, sort }: { game: GameSummary; sort: Sort }) {
           <ImageOffIcon className="size-6" />
         </div>
       )}
-      <p className="text-sm font-medium break-words">{game.name}</p>
+      <p className="text-sm font-medium break-words">
+        <GameNameButton name={game.name} onClick={onOpen} />
+      </p>
       {sortValue !== null && <p className="text-xs text-muted-foreground">{sortValue}</p>}
     </li>
   );
@@ -87,11 +96,31 @@ export function GameList({
   view: GamesView;
   sort: Sort;
 }) {
+  const [openGame, setOpenGame] = useState<GameSummary | null>(null);
+  return (
+    <>
+      <GameRows games={games} view={view} sort={sort} onOpen={setOpenGame} />
+      {openGame && <OrganizerGameDetailsDialog game={openGame} onClose={() => setOpenGame(null)} />}
+    </>
+  );
+}
+
+function GameRows({
+  games,
+  view,
+  sort,
+  onOpen,
+}: {
+  games: GameSummary[];
+  view: GamesView;
+  sort: Sort;
+  onOpen: (game: GameSummary) => void;
+}) {
   if (view === "grid") {
     return (
       <ul aria-label="Games" className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
         {games.map((game) => (
-          <GridCard key={game.bggId} game={game} sort={sort} />
+          <GridCard key={game.bggId} game={game} sort={sort} onOpen={() => onOpen(game)} />
         ))}
       </ul>
     );
@@ -100,9 +129,9 @@ export function GameList({
     <ul aria-label="Games">
       {games.map((game) =>
         view === "expanded" ? (
-          <ExpandedRow key={game.bggId} game={game} sort={sort} />
+          <ExpandedRow key={game.bggId} game={game} sort={sort} onOpen={() => onOpen(game)} />
         ) : (
-          <CompactRow key={game.bggId} game={game} sort={sort} />
+          <CompactRow key={game.bggId} game={game} sort={sort} onOpen={() => onOpen(game)} />
         ),
       )}
     </ul>

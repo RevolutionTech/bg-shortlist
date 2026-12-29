@@ -2,7 +2,13 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import type { Database } from "../db/client";
 import { PARTICIPANT_COLORS, type ParticipantColor } from "../db/palette";
-import { getShortlist, joinShortlist, renameParticipant, setVote } from "./participant-api";
+import {
+  getSharedGameDetails,
+  getShortlist,
+  joinShortlist,
+  renameParticipant,
+  setVote,
+} from "./participant-api";
 
 const MAX_NAME_LENGTH = 40;
 const DEVICE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
@@ -81,7 +87,7 @@ const voteValidator = validator("json", (body: unknown, c) => {
 
 // One validator for all path parameters of the route: when a route has two validators for the
 // same target, only the last one's result reaches the handler.
-const voteParamsValidator = validator("param", (params, c) => {
+const gameParamsValidator = validator("param", (params, c) => {
   const shareToken = params.shareToken ?? "";
   if (!SHARE_TOKEN_PATTERN.test(shareToken)) {
     return c.json({ error: "Shortlist not found." as const }, 404);
@@ -135,9 +141,14 @@ export function createParticipantRoutes({ db }: ParticipantRoutesDependencies) {
         return participant ? c.json(participant, 200) : c.json(NOT_FOUND, 404);
       },
     )
+    .get("/:shareToken/games/:bggId", gameParamsValidator, async (c) => {
+      const { shareToken, bggId } = c.req.valid("param");
+      const details = await getSharedGameDetails(db, shareToken, bggId);
+      return details ? c.json(details, 200) : c.json(NOT_FOUND, 404);
+    })
     .put(
       "/:shareToken/games/:bggId/vote",
-      voteParamsValidator,
+      gameParamsValidator,
       requiredDeviceTokenValidator,
       voteValidator,
       async (c) => {

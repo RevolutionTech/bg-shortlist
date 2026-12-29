@@ -20,6 +20,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/filters/`: pure filter logic with unit tests. `tree.ts` (tree changes by path), `summary.ts` (plain text of a filter), `chips.ts`, `criteria.ts` (labels). It imports the Zod schema from `server/src/filters/definition.ts`. Do not copy the schema.
   - `src/components/shortlists/`: the shortlists list, the shortlist page and its dialogs. `src/lib/shortlist-queries.ts` has their hooks. `src/components/app-shell.tsx` is the header with the navigation and the account menu.
   - `src/components/games/`: the games page (list, chips, sort, views, the random game dialog).
+  - `src/components/game-details-dialog.tsx`: the details of one game, and the name button that opens them. The games page, the shortlist page and the participant page use both.
   - `src/components/sync-status-dialog.tsx`: the sync status dialog and the relative time text of the account menu. `src/components/bgg-attribution.tsx`: the "Powered by BGG" footer. The root route shows it on every page. The logo files `client/public/powered-by-bgg.svg` and `powered-by-bgg-reversed.svg` (for dark mode) come from boardgamegeek.com/using_the_xml_api.
   - `src/components/filter/`: the filter editor, one sheet per criterion (`criterion-forms.tsx`), the value picker, and the saved filter dialogs.
   - `src/routes/s/$shareToken.tsx`: the participant page (no sign-in, no organizer navigation). `src/components/participant/` has the page, the name form and the game cards. `src/lib/participant-queries.ts` has its hooks (they send `X-Device-Token`). `src/participant/local-participant.ts` keeps the device token, name and color in local storage. `share-search-params.ts` and `sort-games.ts` are the sort in the address and in the browser.
@@ -33,7 +34,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/db/local-setup.ts`: builds a local database from `fixtures/` and the migrations.
   - `src/filters/`: the filter engine. `definition.ts` is the Zod schema of a filter (no Node APIs, so the client can import it). `compile.ts` turns a filter into SQL. `resolve-references.ts` replaces saved filter references. `saved-filters.ts` and `routes.ts` are the `/api/filters` API.
   - `src/perf/`: data generator and speed test for `pnpm test:perf`.
-  - `src/games/`: `/api/games/count`, `/api/games/search` (with the `search` text) and `/api/games/random` (one game from all results). `sorts.ts` is shared with the client.
+  - `src/games/`: `/api/games/count`, `/api/games/search` (with the `search` text) and `/api/games/random` (one game from all results). `sorts.ts` is shared with the client. `details.ts` is `/api/games/:bggId` (description, mechanics, player count poll). The SQL function `bg_shortlist.game_details` has the same poll rules as `src/filters/compile.ts`. Change both together.
   - `src/filter-options/`: `/api/filter-options` (values to pick from) and `/api/filter-options/available` (values that give results).
   - `src/settings/`: `/api/settings/chips`.
   - `src/sync-status/`: `/api/sync-status`. It reads `bgg.sync_runs` of where-to-play. `sync-status.ts` has the rules of success and failure.

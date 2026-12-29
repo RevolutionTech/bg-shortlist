@@ -65,8 +65,7 @@ export function UpdateDialog({
         <DialogHeader>
           <DialogTitle>Update from filter</DialogTitle>
           <DialogDescription>
-            Games that you removed by hand come back if the filter matches them. Games that you
-            added by hand stay.
+            Games that you removed by hand stay out. Games that you added by hand stay in.
           </DialogDescription>
         </DialogHeader>
         <ChangeList title="Games to add" games={update.adds} />

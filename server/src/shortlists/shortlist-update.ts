@@ -80,9 +80,9 @@ async function mayHaveChanged(transaction: Transaction, shortlist: ShortlistReco
 }
 
 /**
- * Games that the organizer removed by hand come back, because the organizer asked for "update
- * from filter". Games that the organizer added by hand stay, even when the filter does not
- * match them.
+ * What the organizer did by hand wins over the filter. Games that the organizer removed stay
+ * out, and games that the organizer added stay, even when the filter does not match them. A game
+ * that an earlier update removed comes back when it matches again.
  */
 async function computeDiff(
   transaction: Transaction,
@@ -96,7 +96,8 @@ async function computeDiff(
     from bgg.games g
     where ${where} and not exists (
       select 1 from bg_shortlist.shortlist_games sg
-      where sg.shortlist_id = ${shortlist.id}::uuid and sg.bgg_id = g.bgg_id and sg.is_active
+      where sg.shortlist_id = ${shortlist.id}::uuid and sg.bgg_id = g.bgg_id
+        and (sg.is_active or sg.removed_by = 'organizer')
     )
     order by g.name, g.bgg_id
   `);
@@ -145,7 +146,8 @@ export async function applyUpdate(transaction: Transaction, id: string) {
 
   if (removes.length > 0) {
     await transaction.execute(sql`
-      update bg_shortlist.shortlist_games set is_active = false, changed_at = now()
+      update bg_shortlist.shortlist_games
+      set is_active = false, removed_by = 'filter', changed_at = now()
       where shortlist_id = ${id}::uuid and is_active
         and bgg_id in (${sql.join(
           removes.map((game) => sql`${game.bggId}::integer`),
@@ -161,7 +163,7 @@ export async function applyUpdate(transaction: Transaction, id: string) {
         sql`, `,
       )}
       on conflict (shortlist_id, bgg_id)
-      do update set is_active = true, added_by = 'filter', changed_at = now()
+      do update set is_active = true, added_by = 'filter', removed_by = null, changed_at = now()
     `);
   }
 

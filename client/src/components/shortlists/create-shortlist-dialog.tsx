@@ -15,7 +15,12 @@ import { ApiError } from "@/lib/api-error";
 import { useGameCount } from "@/lib/queries";
 import { SHORTLIST_LIMIT, useShortlistMutations } from "@/lib/shortlist-queries";
 import { describeShortlistError, gamesText, todayAsDate } from "@/shortlists/shortlist-display";
-import { areFieldsComplete, ShortlistFields, type ShortlistFieldValues } from "./shortlist-fields";
+import {
+  areFieldsComplete,
+  nameToSave,
+  ShortlistFields,
+  type ShortlistFieldValues,
+} from "./shortlist-fields";
 
 export type ShortlistSource =
   | { kind: "saved"; id: string; name: string }
@@ -56,7 +61,7 @@ export function CreateShortlistDialog({
     setErrorMessage(null);
     try {
       const created = await create.mutateAsync({
-        name: values.name.trim(),
+        name: nameToSave(values),
         startDate: values.startDate,
         endDate: values.endDate,
         location: values.location.trim() || null,

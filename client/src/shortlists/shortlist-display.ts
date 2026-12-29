@@ -71,3 +71,22 @@ export function describeShortlistError(code: string | null, body: unknown): stri
       return "Something went wrong. Try again.";
   }
 }
+
+const MAX_NAME_LENGTH = 100;
+
+/** The name of a shortlist that the organizer did not name: "The cafe · Fri, May 1, 2999". */
+export function generatedShortlistName(details: {
+  location: string | null;
+  startDate: string;
+  endDate: string;
+}) {
+  if (details.startDate === "" || details.endDate === "") return "";
+  const dates = dateRangeText(details.startDate, details.endDate);
+  const separator = " · ";
+  // A location can be longer than a name.
+  const location = [...(details.location ?? "").trim()]
+    .slice(0, MAX_NAME_LENGTH - separator.length - dates.length)
+    .join("")
+    .trim();
+  return location === "" ? dates : `${location}${separator}${dates}`;
+}

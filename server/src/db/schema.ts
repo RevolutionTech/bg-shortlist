@@ -151,6 +151,9 @@ export const shortlistGames = bgShortlist
       bggId: integer("bgg_id").notNull(),
       isActive: boolean("is_active").notNull().default(true),
       addedBy: gameSource("added_by").notNull(),
+      // Who took the game out. Null while the game is active. An update from the filter never
+      // brings back a game that the organizer removed.
+      removedBy: gameSource("removed_by"),
       changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
     },
     (table) => [

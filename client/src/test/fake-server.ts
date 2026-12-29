@@ -5,7 +5,13 @@ import type {
   ShareParticipant,
   ShareView,
 } from "@/lib/participant-queries";
-import type { FilterOptions, FilterUsages, GameSummary, SyncStatus } from "@/lib/queries";
+import type {
+  FilterOptions,
+  FilterUsages,
+  GameDetails,
+  GameSummary,
+  SyncStatus,
+} from "@/lib/queries";
 import type { ShortlistDetail, ShortlistGame, UpdateCheck } from "@/lib/shortlist-queries";
 import { type RecordedRequest, stubApi } from "./render-app";
 
@@ -164,6 +170,8 @@ export type FakeServerOptions = {
   usages?: Record<string, FilterUsages>;
   chips?: string[];
   shortlists?: FakeShortlist[];
+  /** The details of games by BGG ID. The default is a game with no details. */
+  details?: Record<number, Partial<GameDetails>>;
   /** The answer of the update check for each shortlist ID. The default is no update. */
   updates?: Record<string, UpdateCheck>;
 };
@@ -200,13 +208,21 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     "brown",
   ] as const;
 
+  const detailsOf = (bggId: number): GameDetails => ({
+    bggId,
+    description: null,
+    mechanics: [],
+    playerCounts: [],
+    ...settings.details?.[bggId],
+  });
+
   function respondToShare(
     pathname: string,
     method: string,
     request: RecordedRequest,
   ): Response | null {
     const match = pathname.match(
-      /^\/api\/share\/([^/]+)(?:\/(participant)|\/games\/(\d+)\/vote)?$/,
+      /^\/api\/share\/([^/]+)(?:\/(participant)|\/games\/(\d+)(?:\/vote)?)?$/,
     );
     if (!match) return null;
     const view = shares.get(match[1] as string);
@@ -230,6 +246,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
       }));
       return Response.json({ ...view, games, me });
     }
+    if (method === "GET" && match[3]) return Response.json(detailsOf(Number(match[3])));
     if (view.status === "past")
       return Response.json({ error: "Shortlist not found." }, { status: 404 });
 
@@ -348,7 +365,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
       );
     }
     const match = pathname.match(
-      /^\/api\/shortlists\/([^/]+)(?:\/(open|games|update))?(?:\/(\d+))?$/,
+      /^\/api\/shortlists\/([^/]+)(?:\/(open|games\/remove-without-votes|games|update))?(?:\/(\d+))?$/,
     );
     const shortlist = shortlists.find((entry) => entry.id === match?.[1]);
     if (!match || !shortlist) return Response.json({ error: "not_found" }, { status: 404 });
@@ -370,6 +387,11 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     if (part === "open") {
       shortlist.phase = "open";
       return new Response(null, { status: 204 });
+    }
+    if (part === "games/remove-without-votes") {
+      const before = shortlist.games.length;
+      shortlist.games = shortlist.games.filter((game) => game.upCount + game.downCount > 0);
+      return Response.json({ removed: before - shortlist.games.length });
     }
     if (part === "games" && method === "POST") {
       const game = allGames.find((entry) => entry.bggId === body.bggId);
@@ -450,6 +472,8 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
         : (matching[randomPickCount++ % Math.max(matching.length, 1)] ?? null);
       return Response.json({ game });
     }
+    const detailsMatch = pathname.match(/^\/api\/games\/(\d+)$/);
+    if (detailsMatch) return Response.json(detailsOf(Number(detailsMatch[1])));
     if (pathname === "/api/filter-options" && method === "GET") return Response.json(options);
     if (pathname === "/api/filter-options/available") {
       const values = settings.availableValues

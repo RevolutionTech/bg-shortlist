@@ -39,6 +39,7 @@ export type GameSummary = InferResponseType<
   Client["games"]["search"]["$post"],
   200
 >["games"][number];
+export type GameDetails = InferResponseType<Client["games"][":bggId"]["$get"], 200>;
 
 /** A filter with no criteria and no saved filters has no effect, so the request leaves it out. */
 export function filterForRequest(filter: FilterDefinition | undefined) {
@@ -221,6 +222,18 @@ export function useRandomGame({ filter, search }: GameQuery) {
           await api.api.games.random.$post({ json: { filter: filterForRequest(filter), search } }),
         )
       ).game,
+  });
+}
+
+export function useGameDetails(bggId: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["game-details", bggId],
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      readSuccess<GameDetails>(
+        await api.api.games[":bggId"].$get({ param: { bggId: String(bggId) } }),
+      ),
   });
 }
 

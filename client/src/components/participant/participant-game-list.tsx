@@ -1,4 +1,6 @@
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
+import { useState } from "react";
+import { GameDetailsDialog, GameNameButton } from "@/components/game-details-dialog";
 import { GameThumbnail } from "@/components/game-thumbnail";
 import { ParticipantTag } from "@/components/shortlists/participant-dot";
 import { Button } from "@/components/ui/button";
@@ -9,7 +11,7 @@ import {
   sortValueText,
   yearText,
 } from "@/games/game-display";
-import type { MyVote, ShareGame } from "@/lib/participant-queries";
+import { type MyVote, type ShareGame, useSharedGameDetails } from "@/lib/participant-queries";
 import type { GameSummary } from "@/lib/queries";
 import type { ShareSort } from "@/participant/share-search-params";
 
@@ -71,10 +73,12 @@ function GameCard({
   sort,
   canVote,
   isReadOnly,
+  onOpen,
   onVote,
 }: {
   game: ShareGame;
   sort: ShareSort;
+  onOpen: () => void;
   canVote: boolean;
   isReadOnly: boolean;
   onVote: (vote: MyVote) => void;
@@ -83,11 +87,13 @@ function GameCard({
   const sortValue = sort === "votes" ? null : sortValueText(summary, sort);
   return (
     <li className="flex flex-col gap-2 rounded-xl border p-3">
-      <div className="flex gap-3">
+      <div className="relative flex gap-3">
         <GameThumbnail imageUrl={game.image_url} className="size-20" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex items-baseline gap-2">
-            <h3 className="min-w-0 flex-1 font-medium break-words">{game.name}</h3>
+            <h3 className="min-w-0 flex-1 font-medium break-words">
+              <GameNameButton name={game.name} onClick={onOpen} />
+            </h3>
             <span className="shrink-0 text-sm text-muted-foreground">{yearText(summary)}</span>
           </div>
           <p className="text-sm text-muted-foreground">
@@ -127,13 +133,28 @@ function GameCard({
   );
 }
 
+function SharedGameDetailsDialog({
+  shareToken,
+  game,
+  onClose,
+}: {
+  shareToken: string;
+  game: ShareGame;
+  onClose: () => void;
+}) {
+  const details = useSharedGameDetails(shareToken, game.bgg_id);
+  return <GameDetailsDialog game={asGameSummary(game)} details={details} onClose={onClose} />;
+}
+
 export function ParticipantGameList({
+  shareToken,
   games,
   sort,
   canVote,
   isReadOnly,
   onVote,
 }: {
+  shareToken: string;
   games: ShareGame[];
   sort: ShareSort;
   /** False before the person joins. */
@@ -142,18 +163,29 @@ export function ParticipantGameList({
   isReadOnly: boolean;
   onVote: (game: ShareGame, vote: MyVote) => void;
 }) {
+  const [openGame, setOpenGame] = useState<ShareGame | null>(null);
   return (
-    <ul aria-label="Games" className="flex flex-col gap-3">
-      {games.map((game) => (
-        <GameCard
-          key={game.bgg_id}
-          game={game}
-          sort={sort}
-          canVote={canVote}
-          isReadOnly={isReadOnly}
-          onVote={(vote) => onVote(game, vote)}
+    <>
+      <ul aria-label="Games" className="flex flex-col gap-3">
+        {games.map((game) => (
+          <GameCard
+            key={game.bgg_id}
+            game={game}
+            sort={sort}
+            canVote={canVote}
+            isReadOnly={isReadOnly}
+            onOpen={() => setOpenGame(game)}
+            onVote={(vote) => onVote(game, vote)}
+          />
+        ))}
+      </ul>
+      {openGame && (
+        <SharedGameDetailsDialog
+          shareToken={shareToken}
+          game={openGame}
+          onClose={() => setOpenGame(null)}
         />
-      ))}
-    </ul>
+      )}
+    </>
   );
 }

@@ -348,17 +348,41 @@ export async function addGame(transaction: Transaction, id: string, bggId: numbe
     insert into bg_shortlist.shortlist_games (shortlist_id, bgg_id, added_by)
     values (${id}::uuid, ${bggId}::integer, 'organizer')
     on conflict (shortlist_id, bgg_id)
-    do update set is_active = true, added_by = 'organizer', changed_at = now()
+    do update set is_active = true, added_by = 'organizer', removed_by = null, changed_at = now()
   `);
 }
 
-/** Removing keeps the row, so the marks of participants wait for the game to come back. */
+/**
+ * Removing keeps the row, so the marks of participants wait for the game to come back. The row
+ * also tells an update from the filter that the organizer does not want this game.
+ */
 export async function removeGame(transaction: Transaction, id: string, bggId: number) {
   await lockChangeableShortlist(transaction, id);
   const removed = await transaction.execute<{ bgg_id: number }>(sql`
-    update bg_shortlist.shortlist_games set is_active = false, changed_at = now()
+    update bg_shortlist.shortlist_games
+    set is_active = false, removed_by = 'organizer', changed_at = now()
     where shortlist_id = ${id}::uuid and bgg_id = ${bggId}::integer and is_active
     returning bgg_id
   `);
   if (removed.length === 0) throw notFound();
+}
+
+/**
+ * Removes every game that has no thumbs up and no thumbs down now. The server decides, not the
+ * page, so a vote that came in after the page loaded keeps its game. It counts as a removal by
+ * hand.
+ */
+export async function removeGamesWithoutVotes(transaction: Transaction, id: string) {
+  await lockChangeableShortlist(transaction, id);
+  const removed = await transaction.execute<{ bgg_id: number }>(sql`
+    update bg_shortlist.shortlist_games sg
+    set is_active = false, removed_by = 'organizer', changed_at = now()
+    where sg.shortlist_id = ${id}::uuid and sg.is_active and not exists (
+      select 1 from bg_shortlist.votes vo
+      join bg_shortlist.participants pa on pa.id = vo.participant_id
+      where pa.shortlist_id = sg.shortlist_id and vo.bgg_id = sg.bgg_id
+    )
+    returning sg.bgg_id
+  `);
+  return { removed: removed.length };
 }

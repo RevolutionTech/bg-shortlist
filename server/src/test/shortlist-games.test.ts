@@ -196,6 +196,60 @@ describe("removing a game", () => {
   });
 });
 
+describe("POST /api/shortlists/:id/games/remove-without-votes", () => {
+  const removeUnvoted = (id: string) =>
+    organizer.post(`/api/shortlists/${id}/games/remove-without-votes`);
+
+  it("removes the games with no vote, and keeps a game with only a thumbs down", async () => {
+    const created = await createSmallShortlist();
+    await helpers.open(created.id);
+    await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: 1, [BRAVO]: -1 });
+
+    const response = await removeUnvoted(created.id);
+
+    expect(response.status).toBe(200);
+    const { removed } = await organizer.readJson<{ removed: number }>(response);
+    expect(removed).toBe(created.gameCount - 2);
+    expect(removed).toBeGreaterThan(0);
+    expect(await helpers.activeGameIds(created.id)).toEqual([ALPHA, BRAVO]);
+  });
+
+  it("does not count the votes of another shortlist", async () => {
+    const created = await createSmallShortlist();
+    const other = await createSmallShortlist();
+    await helpers.open(created.id);
+    await helpers.open(other.id);
+    await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
+    await helpers.joinAndMark(other.shareToken, "Sam", [BRAVO]);
+
+    await removeUnvoted(created.id);
+
+    expect(await helpers.activeGameIds(created.id)).toEqual([ALPHA]);
+    expect(await helpers.activeGameIds(other.id)).toHaveLength(other.gameCount);
+  });
+
+  it("keeps the games out of the next update from the filter", async () => {
+    const created = await createSmallShortlist();
+    await helpers.open(created.id);
+    await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
+    await removeUnvoted(created.id);
+
+    await organizer.post(`/api/shortlists/${created.id}/update`);
+
+    expect(await helpers.activeGameIds(created.id)).toEqual([ALPHA]);
+  });
+
+  it("refuses to change a Past shortlist", async () => {
+    const created = await createSmallShortlist();
+    await helpers.makePast(created.id);
+
+    const response = await removeUnvoted(created.id);
+
+    expect(response.status).toBe(409);
+    expect(await helpers.activeGameIds(created.id)).toHaveLength(created.gameCount);
+  });
+});
+
 describe("votes and voters", () => {
   it("shows the number of votes and the name and color of each voter", async () => {
     const created = await createSmallShortlist();

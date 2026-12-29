@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { saveLocalParticipant } from "@/participant/local-participant";
 import { readSuccess } from "./api-error";
-import { useApi } from "./queries";
+import { type GameDetails, useApi } from "./queries";
 
 type Share = ReturnType<typeof useApi>["api"]["share"][":shareToken"];
 
@@ -32,6 +32,21 @@ export function useShareView(shareToken: string, deviceToken: string) {
         await api.api.share[":shareToken"].$get({
           param: { shareToken },
           header: deviceHeader(deviceToken),
+        }),
+      ),
+  });
+}
+
+/** The details of one game. The share link is enough, so it works before the person joins. */
+export function useSharedGameDetails(shareToken: string, bggId: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["share-game-details", shareToken, bggId],
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      readSuccess<GameDetails>(
+        await api.api.share[":shareToken"].games[":bggId"].$get({
+          param: { shareToken, bggId: String(bggId) },
         }),
       ),
   });

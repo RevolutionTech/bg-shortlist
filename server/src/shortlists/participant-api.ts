@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import type { ParticipantColor } from "../db/palette";
 import { asAnon, type Transaction } from "../db/roles";
+import type { GameDetails } from "../games/details";
 
 export type ParticipantSummary = { id: string; name: string; color: ParticipantColor };
 
@@ -58,6 +59,16 @@ export function getShortlist(db: Database, shareToken: string, deviceToken: stri
     callFunction<ShortlistView | null>(
       transaction,
       sql`select bg_shortlist_api.get_shortlist(${shareToken}, ${deviceToken}::text) as result`,
+    ),
+  );
+}
+
+/** The details of an active game of an Open or Past shortlist, or null. */
+export function getSharedGameDetails(db: Database, shareToken: string, bggId: number) {
+  return asAnon(db, (transaction) =>
+    callFunction<GameDetails | null>(
+      transaction,
+      sql`select bg_shortlist_api.get_game_details(${shareToken}, ${bggId}::integer) as result`,
     ),
   );
 }

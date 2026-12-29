@@ -7,6 +7,7 @@ import { asOrganizer } from "../db/roles";
 import { filterDefinitionSchema } from "../filters/definition";
 import { FilterRefusal } from "../filters/errors";
 import { jsonBody } from "../validation";
+import { getGameDetails } from "./details";
 import { countGames, pickRandomGame, searchGames } from "./search";
 import { SORTS } from "./sorts";
 
@@ -26,6 +27,8 @@ const searchBodySchema = z.object({
   offset: z.number().int().min(0).max(1_000_000).default(0),
 });
 
+const bggIdSchema = z.coerce.number().int().min(1).max(2_147_483_647);
+
 export type GamesRoutesDependencies = {
   db: Database;
   verifyAccessToken: AccessTokenVerifier;
@@ -36,6 +39,15 @@ export function createGamesRoutes({ db, verifyAccessToken }: GamesRoutesDependen
 
   return new Hono<{ Variables: OrganizerVariables }>()
     .use(organizerOnly)
+    .get("/:bggId", async (c) => {
+      const bggId = bggIdSchema.safeParse(c.req.param("bggId"));
+      const details = bggId.success
+        ? await asOrganizer(db, c.get("organizerClaims"), (transaction) =>
+            getGameDetails(transaction, bggId.data),
+          )
+        : null;
+      return details ? c.json(details, 200) : c.json({ error: "not_found" as const }, 404);
+    })
     .post("/count", jsonBody(countBodySchema), async (c) => {
       const { filter, search } = c.req.valid("json");
       try {

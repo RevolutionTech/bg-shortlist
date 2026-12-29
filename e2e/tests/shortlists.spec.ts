@@ -116,6 +116,40 @@ test("shows an update when the saved filter changes, previews it, and applies it
   await expect(banner).toHaveCount(0);
 });
 
+test("removes the games with no votes, and shows a game and the participant page", async ({
+  page,
+  request,
+}) => {
+  const organizer = await organizerApi(request);
+  const created = await createShortlistViaApi(organizer, "E2E votes night", {
+    filter: yearFilter(2010),
+  });
+  await openShortlistViaApi(organizer, created.id);
+  await joinViaApi(request, created.shareToken, "Sam", [900101]);
+  await page.goto(`/shortlists/${created.id}`);
+
+  await page.getByRole("button", { name: "Remove games with no votes" }).click();
+  await page.getByRole("button", { name: "Remove games", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Games (1)" })).toBeVisible();
+
+  // The whole row opens the details, because the name button covers it. `force` clicks at the
+  // place of the text without the check that the text itself gets the click.
+  await page.getByText("2–4 players · 30–60 min").click({ force: true });
+  const details = page.getByRole("dialog", { name: "Type Base Game" });
+  await expect(details.getByText("This game has no description.")).toBeVisible();
+  await details.getByRole("button", { name: "Close" }).click();
+
+  const newTab = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Open participant page" }).click();
+  const participantPage = await newTab;
+  await expect(participantPage.getByRole("heading", { name: "E2E votes night" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/shortlists/${created.id}$`));
+  await participantPage.getByRole("button", { name: "Type Base Game", exact: true }).click();
+  await expect(
+    participantPage.getByRole("dialog").getByText("This game has no description."),
+  ).toBeVisible();
+});
+
 test("the shortlist pages do not scroll sideways", async ({ page, request }) => {
   const organizer = await organizerApi(request);
   const created = await createShortlistViaApi(

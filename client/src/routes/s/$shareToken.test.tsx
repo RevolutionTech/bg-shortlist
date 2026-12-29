@@ -579,3 +579,20 @@ describe("steady order", () => {
     expect(gameNames()).toEqual(["Brass", "Azul", "Catan", "Everdell"]);
   });
 });
+
+describe("the details of a game", () => {
+  it("opens from the name before the person joins, without a vote", async () => {
+    const fake = startFakeServer({
+      shares: { abc: makeShareView({ games: [catan] }) },
+      details: { 13: { description: "Trade and build." } },
+    });
+    renderApp("/s/abc", visitor());
+
+    await userEvent.click(await screen.findByRole("button", { name: "Catan" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Catan" });
+    expect(await within(dialog).findByText("Trade and build.")).toBeInTheDocument();
+    expect(fake.requestsTo("GET", "/api/share/abc/games/13")).toHaveLength(1);
+    expect(fake.requests.filter((request) => request.method === "PUT")).toHaveLength(0);
+  });
+});

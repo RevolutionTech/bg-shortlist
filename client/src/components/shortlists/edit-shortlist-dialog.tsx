@@ -10,8 +10,13 @@ import {
 } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api-error";
 import { type ShortlistDetail, useShortlistMutations } from "@/lib/shortlist-queries";
-import { describeShortlistError } from "@/shortlists/shortlist-display";
-import { areFieldsComplete, ShortlistFields, type ShortlistFieldValues } from "./shortlist-fields";
+import { describeShortlistError, generatedShortlistName } from "@/shortlists/shortlist-display";
+import {
+  areFieldsComplete,
+  nameToSave,
+  ShortlistFields,
+  type ShortlistFieldValues,
+} from "./shortlist-fields";
 
 export function EditShortlistDialog({
   shortlist,
@@ -22,7 +27,8 @@ export function EditShortlistDialog({
 }) {
   const { change } = useShortlistMutations(shortlist.id);
   const [values, setValues] = useState<ShortlistFieldValues>({
-    name: shortlist.name,
+    // A generated name stays generated, so it follows a new location or date.
+    name: shortlist.name === generatedShortlistName(shortlist) ? "" : shortlist.name,
     startDate: shortlist.startDate,
     endDate: shortlist.endDate,
     location: shortlist.location ?? "",
@@ -35,7 +41,7 @@ export function EditShortlistDialog({
     setErrorMessage(null);
     try {
       await change.mutateAsync({
-        name: values.name.trim(),
+        name: nameToSave(values),
         startDate: values.startDate,
         endDate: values.endDate,
         location: values.location.trim() || null,

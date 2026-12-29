@@ -301,32 +301,50 @@ describe("applying an update", () => {
     expect(await helpers.activeGameIds(created.id)).toContain(ALPHA);
   });
 
-  it("adds back a game that the organizer removed by hand, as a game of the filter", async () => {
+  it("keeps out a game that the organizer removed by hand", async () => {
     const { saved, created } = await createFromSavedFilter();
     await organizer.delete(`/api/shortlists/${created.id}/games/${BRAVO}`);
     await organizer.patch(`/api/filters/${saved.id}`, {
       definition: filterOf(group("and", [publishedIn(SMALL_GROUP_YEAR).root])),
     });
 
-    expect(await check(created.id)).toMatchObject({
-      updateAvailable: true,
-      adds: [{ bggId: BRAVO, name: "Bravo" }],
-      removes: [],
-    });
+    expect(await check(created.id)).toEqual({ updateAvailable: false });
     await organizer.post(`/api/shortlists/${created.id}/update`);
 
-    const detail = await helpers.readDetail(created.id, "?sort=name&dir=asc");
-    expect(detail.games.find((game) => game.bggId === BRAVO)?.addedBy).toBe("filter");
-    expect(detail.games).toHaveLength(3);
+    expect(await helpers.activeGameIds(created.id)).toEqual([ALPHA, CHARLIE]);
   });
 
-  it("shows the old marks again when a removed game comes back", async () => {
+  it("keeps out a game that the organizer added by hand and then removed", async () => {
+    const { created } = await createFromSavedFilter();
+    await organizer.post(`/api/shortlists/${created.id}/games`, { bggId: DELTA });
+    await organizer.delete(`/api/shortlists/${created.id}/games/${DELTA}`);
+    await setYear(DELTA, SMALL_GROUP_YEAR);
+    await recordSync(context, "succeeded");
+
+    expect(await check(created.id)).toEqual({ updateAvailable: false });
+  });
+
+  it("brings back a game that an earlier update removed", async () => {
+    const { saved, created } = await createFromSavedFilter();
+    await organizer.patch(`/api/filters/${saved.id}`, { definition: publishedIn(OTHER_YEAR) });
+    await organizer.post(`/api/shortlists/${created.id}/update`);
+    await organizer.patch(`/api/filters/${saved.id}`, {
+      definition: publishedIn(SMALL_GROUP_YEAR),
+    });
+
+    await organizer.post(`/api/shortlists/${created.id}/update`);
+
+    expect(await helpers.activeGameIds(created.id)).toEqual([ALPHA, BRAVO, CHARLIE]);
+  });
+
+  it("shows the old marks again when a game that an update removed comes back", async () => {
     const { saved, created } = await createFromSavedFilter();
     await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [BRAVO]);
-    await organizer.delete(`/api/shortlists/${created.id}/games/${BRAVO}`);
+    await organizer.patch(`/api/filters/${saved.id}`, { definition: publishedIn(OTHER_YEAR) });
+    await organizer.post(`/api/shortlists/${created.id}/update`);
     await organizer.patch(`/api/filters/${saved.id}`, {
-      definition: filterOf(group("and", [publishedIn(SMALL_GROUP_YEAR).root])),
+      definition: publishedIn(SMALL_GROUP_YEAR),
     });
 
     await organizer.post(`/api/shortlists/${created.id}/update`);

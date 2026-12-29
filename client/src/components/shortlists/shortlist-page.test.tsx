@@ -95,10 +95,9 @@ describe("the details of a shortlist", () => {
     startFakeServer({ shortlists: [openShortlist()] });
     renderApp("/shortlists/s1", signedIn());
 
-    expect(await screen.findByRole("link", { name: "Open participant page" })).toHaveAttribute(
-      "href",
-      "/s/tokens1",
-    );
+    const link = await screen.findByRole("link", { name: "Open participant page" });
+    expect(link).toHaveAttribute("href", "/s/tokens1");
+    expect(link).toHaveAttribute("target", "_blank");
   });
 
   it("lists the games with the best score first, with both counts, players and time", async () => {
@@ -187,6 +186,100 @@ describe("the details of a shortlist", () => {
     renderApp("/shortlists/missing", signedIn());
 
     expect(await screen.findByText("This shortlist does not exist.")).toBeInTheDocument();
+  });
+});
+
+describe("the name of a shortlist", () => {
+  const editButton = () => screen.findByRole("button", { name: "Edit details" });
+
+  it("follows a new location when the location and the dates made the name", async () => {
+    const generated = "The cafe · May 1 – May 2, 2999";
+    const server = startFakeServer({ shortlists: [openShortlist({ name: generated })] });
+    renderApp("/shortlists/s1", signedIn());
+    await userEvent.click(await editButton());
+    const dialog = await screen.findByRole("dialog", { name: "Edit details" });
+
+    await userEvent.clear(within(dialog).getByLabelText("Location (optional)"));
+    await userEvent.type(within(dialog).getByLabelText("Location (optional)"), "The library");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(server.requestsTo("PATCH", "/api/shortlists/s1")[0]?.json).toMatchObject({
+        name: "The library · May 1 – May 2, 2999",
+      }),
+    );
+  });
+
+  it("stays when the organizer typed it", async () => {
+    const server = startFakeServer({ shortlists: [openShortlist()] });
+    renderApp("/shortlists/s1", signedIn());
+    await userEvent.click(await editButton());
+    const dialog = await screen.findByRole("dialog", { name: "Edit details" });
+
+    await userEvent.type(within(dialog).getByLabelText("Location (optional)"), " downtown");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(server.requestsTo("PATCH", "/api/shortlists/s1")[0]?.json).toMatchObject({
+        name: "Friday night",
+        location: "The cafe downtown",
+      }),
+    );
+  });
+});
+
+describe("removing the games with no votes", () => {
+  const removeButton = () => screen.queryByRole("button", { name: "Remove games with no votes" });
+
+  it("asks first, and keeps every game that has a vote", async () => {
+    startFakeServer({
+      shortlists: [
+        openShortlist({
+          games: [
+            makeShortlistGame(azul),
+            makeShortlistGame(catan, { downVoters: [alex] }),
+            makeShortlistGame(wingspan, { upVoters: [sam] }),
+          ],
+        }),
+      ],
+    });
+    renderApp("/shortlists/s1", signedIn());
+    await screen.findByText("Azul");
+
+    await userEvent.click(removeButton() as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Remove games with no votes?" });
+    expect(dialog).toHaveTextContent("1 game with no thumbs up and no thumbs down");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove games" }));
+
+    await waitFor(() => expect(rowNames()).toEqual(["Wingspan", "Catan"]));
+    expect(removeButton()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["nobody has voted", { games: [makeShortlistGame(azul), makeShortlistGame(catan)] }],
+    ["the shortlist is a draft", { phase: "draft" as const }],
+    ["the shortlist is over", { phase: "past" as const }],
+  ])("is not offered when %s", async (_case, changes) => {
+    startFakeServer({ shortlists: [openShortlist(changes)] });
+    renderApp("/shortlists/s1", signedIn());
+    await screen.findByText("Azul");
+
+    expect(removeButton()).not.toBeInTheDocument();
+  });
+});
+
+describe("the details of a game in a shortlist", () => {
+  it("opens from the name of the game", async () => {
+    startFakeServer({
+      shortlists: [openShortlist()],
+      details: { 13: { description: "Trade and build." } },
+    });
+    renderApp("/shortlists/s1", signedIn());
+
+    await userEvent.click(await screen.findByRole("button", { name: "Catan" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Catan" });
+    expect(await within(dialog).findByText("Trade and build.")).toBeInTheDocument();
   });
 });
 

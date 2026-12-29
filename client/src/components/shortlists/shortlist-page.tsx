@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import {
   EllipsisIcon,
   ExternalLinkIcon,
+  ListXIcon,
   PencilIcon,
   PlusIcon,
   ShareIcon,
@@ -40,7 +41,7 @@ import { ShortlistGameList } from "./shortlist-game-list";
 import { SortControl } from "./sort-control";
 import { UpdateDialog } from "./update-dialog";
 
-type Dialog = "edit" | "share" | "open" | "delete" | "add" | "update" | null;
+type Dialog = "edit" | "share" | "open" | "delete" | "add" | "update" | "removeUnvoted" | null;
 
 export function ShortlistPage({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -54,7 +55,7 @@ export function ShortlistPage({ id }: { id: string }) {
   const detail = shortlist.data;
   const canChange = detail !== undefined && detail.phase !== "past";
   const updateCheck = useUpdateCheck(id, canChange);
-  const { open, remove, removeGame } = useShortlistMutations(id);
+  const { open, remove, removeGame, removeGamesWithoutVotes } = useShortlistMutations(id);
 
   if (shortlist.isPending) {
     return <p className="py-6 text-center text-muted-foreground">Loading shortlist…</p>;
@@ -81,6 +82,13 @@ export function ShortlistPage({ id }: { id: string }) {
 
   const update = updateCheck.data?.updateAvailable ? updateCheck.data : null;
   const activeGameIds = new Set(detail.games.map((game) => game.bggId));
+
+  const unvotedCount = detail.games.filter(
+    (game) => game.upCount === 0 && game.downCount === 0,
+  ).length;
+  // Before the first vote, this would empty the shortlist.
+  const canRemoveUnvoted =
+    detail.phase === "open" && unvotedCount > 0 && unvotedCount < detail.games.length;
 
   async function removeOneGame(bggId: number) {
     setErrorMessage(null);
@@ -131,7 +139,12 @@ export function ShortlistPage({ id }: { id: string }) {
           <ShareIcon /> Share
         </Button>
         <Button variant="outline" asChild>
-          <Link to="/s/$shareToken" params={{ shareToken: detail.shareToken }}>
+          <Link
+            to="/s/$shareToken"
+            params={{ shareToken: detail.shareToken }}
+            target="_blank"
+            rel="noopener"
+          >
             <ExternalLinkIcon /> Open participant page
           </Link>
         </Button>
@@ -198,6 +211,11 @@ export function ShortlistPage({ id }: { id: string }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">Games ({detail.games.length})</h2>
+        {canRemoveUnvoted && (
+          <Button size="sm" variant="outline" onClick={() => setDialog("removeUnvoted")}>
+            <ListXIcon /> Remove games with no votes
+          </Button>
+        )}
         {canChange && (
           <Button size="sm" onClick={() => setDialog("add")}>
             <PlusIcon /> Add game
@@ -247,6 +265,18 @@ export function ShortlistPage({ id }: { id: string }) {
       )}
       {dialog === "update" && update && (
         <UpdateDialog shortlistId={id} update={update} onClose={() => setDialog(null)} />
+      )}
+      {dialog === "removeUnvoted" && (
+        <ConfirmDialog
+          title="Remove games with no votes?"
+          description={`${gamesText(unvotedCount)} with no thumbs up and no thumbs down will leave the shortlist. An update from the filter does not bring them back, but you can add them by hand.`}
+          confirmLabel="Remove games"
+          isDestructive
+          onConfirm={async () => {
+            await removeGamesWithoutVotes.mutateAsync();
+          }}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === "open" && (
         <ConfirmDialog

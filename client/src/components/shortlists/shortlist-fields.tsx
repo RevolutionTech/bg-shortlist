@@ -1,8 +1,10 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { generatedShortlistName } from "@/shortlists/shortlist-display";
 
 export type ShortlistFieldValues = {
+  /** Empty means that the location and the dates make the name. */
   name: string;
   startDate: string;
   endDate: string;
@@ -14,10 +16,11 @@ export const isEndBeforeStart = (values: ShortlistFieldValues) =>
   values.startDate !== "" && values.endDate !== "" && values.endDate < values.startDate;
 
 export const areFieldsComplete = (values: ShortlistFieldValues) =>
-  values.name.trim() !== "" &&
-  values.startDate !== "" &&
-  values.endDate !== "" &&
-  !isEndBeforeStart(values);
+  values.startDate !== "" && values.endDate !== "" && !isEndBeforeStart(values);
+
+/** The name that the organizer typed, or else the one from the location and the dates. */
+export const nameToSave = (values: ShortlistFieldValues) =>
+  values.name.trim() || generatedShortlistName(values);
 
 /** The name, the dates, the location and the note. Create and edit use the same fields. */
 export function ShortlistFields({
@@ -28,6 +31,7 @@ export function ShortlistFields({
   onChange: (values: ShortlistFieldValues) => void;
 }) {
   const set = (changes: Partial<ShortlistFieldValues>) => onChange({ ...values, ...changes });
+  const generatedName = isEndBeforeStart(values) ? "" : generatedShortlistName(values);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
@@ -36,9 +40,14 @@ export function ShortlistFields({
           id="shortlist-name"
           value={values.name}
           maxLength={100}
+          placeholder={generatedName}
+          aria-describedby="shortlist-name-hint"
           autoFocus
           onChange={(event) => set({ name: event.target.value })}
         />
+        <p id="shortlist-name-hint" className="text-xs text-muted-foreground">
+          Leave it empty to use the location and the dates.
+        </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="flex min-w-0 flex-col gap-1.5">

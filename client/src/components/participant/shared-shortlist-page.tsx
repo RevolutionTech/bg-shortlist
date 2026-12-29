@@ -115,6 +115,7 @@ export function SharedShortlistPage({
   return (
     <PageFrame>
       <OpenOrPastShortlist
+        shareToken={shareToken}
         view={data}
         search={search}
         onSearchChange={onSearchChange}
@@ -149,6 +150,7 @@ export function SharedShortlistPage({
 }
 
 function OpenOrPastShortlist({
+  shareToken,
   view,
   search,
   onSearchChange,
@@ -156,6 +158,7 @@ function OpenOrPastShortlist({
   voteErrorMessage,
   onVote,
 }: {
+  shareToken: string;
   view: OpenShareView;
   search: ShareSearchParams;
   onSearchChange: (search: ShareSearchParams) => void;
@@ -225,6 +228,7 @@ function OpenOrPastShortlist({
         <p className="py-6 text-center text-muted-foreground">No games in this shortlist.</p>
       ) : (
         <ParticipantGameList
+          shareToken={shareToken}
           games={games}
           sort={sort}
           canVote={view.me !== null}

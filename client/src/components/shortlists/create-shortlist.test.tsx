@@ -134,12 +134,31 @@ describe("creating a shortlist from the games page", () => {
     expect(within(dialog).getByRole("button", { name: "Create" })).toBeDisabled();
   });
 
-  it("needs a name", async () => {
-    startFakeServer({ games: [catan] });
+  it("makes the name from the location and the dates when the organizer gives none", async () => {
+    const server = startFakeServer({ games: [catan] });
     renderApp("/", signedIn());
     const dialog = await openDialog();
+    await userEvent.clear(within(dialog).getByLabelText("Start date"));
+    await userEvent.type(within(dialog).getByLabelText("Start date"), "2999-05-01");
+    await userEvent.clear(within(dialog).getByLabelText("End date"));
+    await userEvent.type(within(dialog).getByLabelText("End date"), "2999-05-02");
+    expect(within(dialog).getByLabelText("Name")).toHaveAttribute(
+      "placeholder",
+      "May 1 – May 2, 2999",
+    );
 
-    expect(within(dialog).getByRole("button", { name: "Create" })).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText("Location (optional)"), "The cafe");
+    expect(within(dialog).getByLabelText("Name")).toHaveAttribute(
+      "placeholder",
+      "The cafe · May 1 – May 2, 2999",
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+
+    await waitFor(() => expect(server.requestsTo("POST", "/api/shortlists")).toHaveLength(1));
+    expect(server.requestsTo("POST", "/api/shortlists")[0]?.json).toMatchObject({
+      name: "The cafe · May 1 – May 2, 2999",
+      location: "The cafe",
+    });
   });
 
   it("says that the name search is not used, and does not count with it", async () => {
