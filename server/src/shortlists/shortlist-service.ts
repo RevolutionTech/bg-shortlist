@@ -368,11 +368,11 @@ export async function removeGame(transaction: Transaction, id: string, bggId: nu
 }
 
 /**
- * Removes every game that has no thumbs up and no thumbs down now. The server decides, not the
- * page, so a vote that came in after the page loaded keeps its game. It counts as a removal by
- * hand.
+ * Removes every game that has no thumbs up now, also when it has thumbs down. The server decides,
+ * not the page, so a thumbs up that came in after the page loaded keeps its game. It counts as a
+ * removal by hand.
  */
-export async function removeGamesWithoutVotes(transaction: Transaction, id: string) {
+export async function removeGamesWithoutThumbsUp(transaction: Transaction, id: string) {
   await lockChangeableShortlist(transaction, id);
   const removed = await transaction.execute<{ bgg_id: number }>(sql`
     update bg_shortlist.shortlist_games sg
@@ -380,7 +380,7 @@ export async function removeGamesWithoutVotes(transaction: Transaction, id: stri
     where sg.shortlist_id = ${id}::uuid and sg.is_active and not exists (
       select 1 from bg_shortlist.votes vo
       join bg_shortlist.participants pa on pa.id = vo.participant_id
-      where pa.shortlist_id = sg.shortlist_id and vo.bgg_id = sg.bgg_id
+      where pa.shortlist_id = sg.shortlist_id and vo.bgg_id = sg.bgg_id and vo.vote = 1
     )
     returning sg.bgg_id
   `);

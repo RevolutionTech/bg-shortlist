@@ -127,10 +127,10 @@ export function useShortlistMutations(id?: string) {
         ),
       onSuccess: refresh,
     }),
-    removeGamesWithoutVotes: useMutation({
+    removeGamesWithoutThumbsUp: useMutation({
       mutationFn: async () =>
         readSuccess<{ removed: number }>(
-          await api.api.shortlists[":id"].games["remove-without-votes"].$post({
+          await api.api.shortlists[":id"].games["remove-without-thumbs-up"].$post({
             param: { id: id as string },
           }),
         ),

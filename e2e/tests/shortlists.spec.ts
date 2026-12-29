@@ -116,7 +116,7 @@ test("shows an update when the saved filter changes, previews it, and applies it
   await expect(banner).toHaveCount(0);
 });
 
-test("removes the games with no votes, and shows a game and the participant page", async ({
+test("removes the games with no thumbs up, and shows a game and the participant page", async ({
   page,
   request,
 }) => {
@@ -125,10 +125,10 @@ test("removes the games with no votes, and shows a game and the participant page
     filter: yearFilter(2010),
   });
   await openShortlistViaApi(organizer, created.id);
-  await joinViaApi(request, created.shareToken, "Sam", [900101]);
+  await joinViaApi(request, created.shareToken, "Sam", [900101], [900102]);
   await page.goto(`/shortlists/${created.id}`);
 
-  await page.getByRole("button", { name: "Remove games with no votes" }).click();
+  await page.getByRole("button", { name: "Remove games with no thumbs up" }).click();
   await page.getByRole("button", { name: "Remove games", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Games (1)" })).toBeVisible();
 

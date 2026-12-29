@@ -41,7 +41,7 @@ import { ShortlistGameList } from "./shortlist-game-list";
 import { SortControl } from "./sort-control";
 import { UpdateDialog } from "./update-dialog";
 
-type Dialog = "edit" | "share" | "open" | "delete" | "add" | "update" | "removeUnvoted" | null;
+type Dialog = "edit" | "share" | "open" | "delete" | "add" | "update" | "removeUnliked" | null;
 
 export function ShortlistPage({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -55,7 +55,7 @@ export function ShortlistPage({ id }: { id: string }) {
   const detail = shortlist.data;
   const canChange = detail !== undefined && detail.phase !== "past";
   const updateCheck = useUpdateCheck(id, canChange);
-  const { open, remove, removeGame, removeGamesWithoutVotes } = useShortlistMutations(id);
+  const { open, remove, removeGame, removeGamesWithoutThumbsUp } = useShortlistMutations(id);
 
   if (shortlist.isPending) {
     return <p className="py-6 text-center text-muted-foreground">Loading shortlist…</p>;
@@ -83,12 +83,10 @@ export function ShortlistPage({ id }: { id: string }) {
   const update = updateCheck.data?.updateAvailable ? updateCheck.data : null;
   const activeGameIds = new Set(detail.games.map((game) => game.bggId));
 
-  const unvotedCount = detail.games.filter(
-    (game) => game.upCount === 0 && game.downCount === 0,
-  ).length;
-  // Before the first vote, this would empty the shortlist.
-  const canRemoveUnvoted =
-    detail.phase === "open" && unvotedCount > 0 && unvotedCount < detail.games.length;
+  const unlikedCount = detail.games.filter((game) => game.upCount === 0).length;
+  // Before the first thumbs up, this would empty the shortlist.
+  const canRemoveUnliked =
+    detail.phase === "open" && unlikedCount > 0 && unlikedCount < detail.games.length;
 
   async function removeOneGame(bggId: number) {
     setErrorMessage(null);
@@ -211,9 +209,14 @@ export function ShortlistPage({ id }: { id: string }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">Games ({detail.games.length})</h2>
-        {canRemoveUnvoted && (
-          <Button size="sm" variant="outline" onClick={() => setDialog("removeUnvoted")}>
-            <ListXIcon /> Remove games with no votes
+        {canRemoveUnliked && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label="Remove games with no thumbs up"
+            onClick={() => setDialog("removeUnliked")}
+          >
+            <ListXIcon /> Remove games with no 👍🏻 votes
           </Button>
         )}
         {canChange && (
@@ -266,14 +269,14 @@ export function ShortlistPage({ id }: { id: string }) {
       {dialog === "update" && update && (
         <UpdateDialog shortlistId={id} update={update} onClose={() => setDialog(null)} />
       )}
-      {dialog === "removeUnvoted" && (
+      {dialog === "removeUnliked" && (
         <ConfirmDialog
-          title="Remove games with no votes?"
-          description={`${gamesText(unvotedCount)} with no thumbs up and no thumbs down will leave the shortlist. An update from the filter does not bring them back, but you can add them by hand.`}
+          title="Remove games with no thumbs up?"
+          description={`${gamesText(unlikedCount)} with no thumbs up will leave the shortlist, also if someone gave a thumbs down. An update from the filter does not bring them back, but you can add them by hand.`}
           confirmLabel="Remove games"
           isDestructive
           onConfirm={async () => {
-            await removeGamesWithoutVotes.mutateAsync();
+            await removeGamesWithoutThumbsUp.mutateAsync();
           }}
           onClose={() => setDialog(null)}
         />

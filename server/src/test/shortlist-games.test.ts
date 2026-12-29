@@ -196,22 +196,21 @@ describe("removing a game", () => {
   });
 });
 
-describe("POST /api/shortlists/:id/games/remove-without-votes", () => {
-  const removeUnvoted = (id: string) =>
-    organizer.post(`/api/shortlists/${id}/games/remove-without-votes`);
+describe("POST /api/shortlists/:id/games/remove-without-thumbs-up", () => {
+  const removeUnliked = (id: string) =>
+    organizer.post(`/api/shortlists/${id}/games/remove-without-thumbs-up`);
 
-  it("removes the games with no vote, and keeps a game with only a thumbs down", async () => {
+  it("removes the games with no thumbs up, also a game with only a thumbs down", async () => {
     const created = await createSmallShortlist();
     await helpers.open(created.id);
     await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: 1, [BRAVO]: -1 });
 
-    const response = await removeUnvoted(created.id);
+    const response = await removeUnliked(created.id);
 
     expect(response.status).toBe(200);
     const { removed } = await organizer.readJson<{ removed: number }>(response);
-    expect(removed).toBe(created.gameCount - 2);
-    expect(removed).toBeGreaterThan(0);
-    expect(await helpers.activeGameIds(created.id)).toEqual([ALPHA, BRAVO]);
+    expect(removed).toBe(created.gameCount - 1);
+    expect(await helpers.activeGameIds(created.id)).toEqual([ALPHA]);
   });
 
   it("does not count the votes of another shortlist", async () => {
@@ -222,7 +221,7 @@ describe("POST /api/shortlists/:id/games/remove-without-votes", () => {
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
     await helpers.joinAndMark(other.shareToken, "Sam", [BRAVO]);
 
-    await removeUnvoted(created.id);
+    await removeUnliked(created.id);
 
     expect(await helpers.activeGameIds(created.id)).toEqual([ALPHA]);
     expect(await helpers.activeGameIds(other.id)).toHaveLength(other.gameCount);
@@ -232,7 +231,7 @@ describe("POST /api/shortlists/:id/games/remove-without-votes", () => {
     const created = await createSmallShortlist();
     await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
-    await removeUnvoted(created.id);
+    await removeUnliked(created.id);
 
     await organizer.post(`/api/shortlists/${created.id}/update`);
 
@@ -243,7 +242,7 @@ describe("POST /api/shortlists/:id/games/remove-without-votes", () => {
     const created = await createSmallShortlist();
     await helpers.makePast(created.id);
 
-    const response = await removeUnvoted(created.id);
+    const response = await removeUnliked(created.id);
 
     expect(response.status).toBe(409);
     expect(await helpers.activeGameIds(created.id)).toHaveLength(created.gameCount);

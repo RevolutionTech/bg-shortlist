@@ -228,10 +228,11 @@ describe("the name of a shortlist", () => {
   });
 });
 
-describe("removing the games with no votes", () => {
-  const removeButton = () => screen.queryByRole("button", { name: "Remove games with no votes" });
+describe("removing the games with no thumbs up", () => {
+  const removeButton = () =>
+    screen.queryByRole("button", { name: "Remove games with no thumbs up" });
 
-  it("asks first, and keeps every game that has a vote", async () => {
+  it("asks first, and removes also a game with only a thumbs down", async () => {
     startFakeServer({
       shortlists: [
         openShortlist({
@@ -247,16 +248,19 @@ describe("removing the games with no votes", () => {
     await screen.findByText("Azul");
 
     await userEvent.click(removeButton() as HTMLElement);
-    const dialog = await screen.findByRole("dialog", { name: "Remove games with no votes?" });
-    expect(dialog).toHaveTextContent("1 game with no thumbs up and no thumbs down");
+    const dialog = await screen.findByRole("dialog", { name: "Remove games with no thumbs up?" });
+    expect(dialog).toHaveTextContent("2 games with no thumbs up");
     await userEvent.click(within(dialog).getByRole("button", { name: "Remove games" }));
 
-    await waitFor(() => expect(rowNames()).toEqual(["Wingspan", "Catan"]));
+    await waitFor(() => expect(rowNames()).toEqual(["Wingspan"]));
     expect(removeButton()).not.toBeInTheDocument();
   });
 
   it.each([
-    ["nobody has voted", { games: [makeShortlistGame(azul), makeShortlistGame(catan)] }],
+    [
+      "no game has a thumbs up",
+      { games: [makeShortlistGame(azul), makeShortlistGame(catan, { downVoters: [alex] })] },
+    ],
     ["the shortlist is a draft", { phase: "draft" as const }],
     ["the shortlist is over", { phase: "past" as const }],
   ])("is not offered when %s", async (_case, changes) => {

@@ -365,7 +365,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
       );
     }
     const match = pathname.match(
-      /^\/api\/shortlists\/([^/]+)(?:\/(open|games\/remove-without-votes|games|update))?(?:\/(\d+))?$/,
+      /^\/api\/shortlists\/([^/]+)(?:\/(open|games\/remove-without-thumbs-up|games|update))?(?:\/(\d+))?$/,
     );
     const shortlist = shortlists.find((entry) => entry.id === match?.[1]);
     if (!match || !shortlist) return Response.json({ error: "not_found" }, { status: 404 });
@@ -388,9 +388,9 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
       shortlist.phase = "open";
       return new Response(null, { status: 204 });
     }
-    if (part === "games/remove-without-votes") {
+    if (part === "games/remove-without-thumbs-up") {
       const before = shortlist.games.length;
-      shortlist.games = shortlist.games.filter((game) => game.upCount + game.downCount > 0);
+      shortlist.games = shortlist.games.filter((game) => game.upCount > 0);
       return Response.json({ removed: before - shortlist.games.length });
     }
     if (part === "games" && method === "POST") {
