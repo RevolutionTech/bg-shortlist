@@ -56,8 +56,8 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
 - When where-to-play changes a table that this app uses, update `fixtures/schema.sql`.
 - A new filter criterion needs: a Zod type in `definition.ts`, SQL in `compile.ts` that is never NULL, fixture games, and a test. Never put request text in SQL. Use parameters.
 - Do not add an index to a `bgg` table for the filters. `fixtures/schema.sql` has the indexes of production. Report a slow query instead.
-- A new `bg_shortlist` table needs: row level security, one policy for `authenticated`, and a `grant` to `authenticated`. `anon` gets nothing.
-- A new function in `bg_shortlist_api` must be `security definer`, set `search_path = ''`, revoke `execute` from `public`, and grant it to `anon` and `authenticated`. A test checks this.
+- A new `bg_shortlist` table needs: row level security, one policy for `bg_shortlist_organizer`, and a `grant` to `bg_shortlist_organizer`. `anon` and `authenticated` get nothing, because any user of the shared Supabase project can be `authenticated`.
+- A new function in `bg_shortlist_api` must be `security definer`, set `search_path = ''`, revoke `execute` from `public`, and grant it to `anon` only. A test checks this.
 - The browser never talks to the database. Participants call the server, and the server calls the functions as `anon`.
 
 ## Key Commands

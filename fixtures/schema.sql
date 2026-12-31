@@ -6,6 +6,16 @@
 
 create extension if not exists pg_trgm with schema extensions;
 
+-- This app's migrations run the same statements, so either repository can run first.
+do $$
+begin
+  if not exists (select from pg_roles where rolname = 'bg_shortlist_organizer') then
+    create role bg_shortlist_organizer nologin;
+  end if;
+  execute format('grant bg_shortlist_organizer to %I with inherit false, set true', current_user);
+end
+$$;
+
 create schema bgg;
 
 create type bgg.game_type as enum ('base_game', 'expansion');
@@ -144,7 +154,7 @@ create table bgg.sync_runs (
   error text
 );
 
-grant usage on schema bgg to authenticated;
+grant usage on schema bgg to bg_shortlist_organizer;
 
 do $$
 declare
@@ -157,10 +167,10 @@ begin
   ] loop
     execute format('alter table bgg.%I enable row level security', table_name);
     execute format(
-      'create policy %I on bgg.%I for select to authenticated using (true)',
-      table_name || '_select_authenticated', table_name
+      'create policy %I on bgg.%I for select to bg_shortlist_organizer using (true)',
+      table_name || '_select_organizer', table_name
     );
-    execute format('grant select on bgg.%I to authenticated', table_name);
+    execute format('grant select on bgg.%I to bg_shortlist_organizer', table_name);
   end loop;
 end
 $$;
@@ -184,14 +194,14 @@ create table where_to_play.collection_games (
 );
 create index collection_games_bgg_id_idx on where_to_play.collection_games using btree (bgg_id);
 
-grant usage on schema where_to_play to authenticated;
+grant usage on schema where_to_play to bg_shortlist_organizer;
 
 alter table where_to_play.collections enable row level security;
-create policy collections_select_authenticated on where_to_play.collections
-  for select to authenticated using (true);
-grant select on where_to_play.collections to authenticated;
+create policy collections_select_organizer on where_to_play.collections
+  for select to bg_shortlist_organizer using (true);
+grant select on where_to_play.collections to bg_shortlist_organizer;
 
 alter table where_to_play.collection_games enable row level security;
-create policy collection_games_select_authenticated on where_to_play.collection_games
-  for select to authenticated using (true);
-grant select on where_to_play.collection_games to authenticated;
+create policy collection_games_select_organizer on where_to_play.collection_games
+  for select to bg_shortlist_organizer using (true);
+grant select on where_to_play.collection_games to bg_shortlist_organizer;
