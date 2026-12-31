@@ -1,3 +1,4 @@
+import { focusManager } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +7,7 @@ import { fakeAuth, renderApp } from "@/test/render-app";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  focusManager.setFocused(undefined);
 });
 
 const signedIn = () => fakeAuth({ accessToken: "valid-token" });
@@ -257,13 +259,27 @@ describe("the account", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
     expect(auth.signedOut()).toBe(true);
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("tells the organizer when the server rejects the session", async () => {
-    const server = startFakeServer({ games: [catan] });
+  it("tells the organizer when the server starts to reject the session of an open page", async () => {
+    const server = startFakeServer({ games: [catan, azul] });
+    const auth = signedIn();
+    const router = renderApp("/", auth);
+    await screen.findByText("Catan");
+
     server.failNext("GET", /\/api\/me$/, 401, { error: "Sign in to continue." });
-    renderApp("/", signedIn());
+    // The page asks again when the person comes back to the window.
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
 
     expect(await screen.findByText(/session has ended/i)).toBeInTheDocument();
+
+    // A change of the page keeps the person on it.
+    await userEvent.selectOptions(screen.getByLabelText("Sort by"), "Play count");
+    expect(await screen.findByText("12 plays")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/");
+    expect(auth.signedOut()).toBe(false);
   });
 });

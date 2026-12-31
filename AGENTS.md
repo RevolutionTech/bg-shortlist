@@ -13,7 +13,8 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
 - `client/`: React SPA (Vite).
   - `src/routes/`: file-based routes (TanStack Router). `src/routeTree.gen.ts` is generated. Do not edit it.
   - `src/components/ui/`: shadcn/ui components. Add new ones with `pnpm dlx shadcn@latest add <name>` from `client/`.
-  - `src/lib/auth.ts`: organizer sign-in with supabase-js. The browser uses supabase-js for nothing else.
+  - `src/lib/auth.ts`: organizer sign-in with supabase-js, with Google or with a password. The browser uses supabase-js for nothing else. `/sign-in` receives the redirect from Google. See `docs/decisions/0009-google-sign-in.md`.
+  - `src/lib/require-organizer.ts`: the `beforeLoad` of each organizer page. It signs out an account that the server does not accept. A new organizer page must use it. The participant page must not.
   - `src/lib/api.ts`: typed API client (Hono RPC). It imports `AppType` from the server and sends the organizer's token.
   - `src/lib/queries.ts`: TanStack Query hooks for every API call of the games page.
   - `src/routes/index.tsx`: the games page. The search text, sort, filter and loaded saved filter are search params in the address. `src/games/search-params.ts` validates them.

@@ -43,7 +43,11 @@ export default defineConfig({
       // A person can have `pnpm dev` running while the tests run.
       command: `pnpm --filter @bg-shortlist/client exec vite --port ${clientPort} --bypass-lock`,
       url: `http://localhost:${clientPort}`,
-      env: { API_PROXY_TARGET: `http://localhost:${serverPort}` },
+      env: {
+        API_PROXY_TARGET: `http://localhost:${serverPort}`,
+        // Local Supabase has no Google sign-in, so the tests sign in with the password form.
+        VITE_ENABLE_PASSWORD_SIGN_IN: "true",
+      },
       reuseExistingServer: false,
     },
   ],

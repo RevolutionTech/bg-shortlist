@@ -159,7 +159,7 @@ export async function signIn(page: Page) {
   await page.goto("/");
   await page.getByLabel("Email").fill(organizerEmail);
   await page.getByLabel("Password").fill(organizerPassword);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "BG Shortlist" })).toBeVisible();
 }
 
