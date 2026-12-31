@@ -19,6 +19,8 @@ export function fakeAuth(options: {
       accessToken = "fresh-token";
       return { errorMessage: null };
     },
+    signInWithGoogle: async () => ({ errorMessage: null }),
+    takeRedirectProblem: async () => null,
     signOut: async () => {
       accessToken = null;
       signedOut = true;

@@ -40,7 +40,7 @@ pnpm dev                     # client on http://localhost:5173, server on :3000
 
 `pnpm organizer:create-test` creates the test organizer with the fixed ID in `ORGANIZER_USER_ID` of `server/.env.example`. The server accepts only that user (see `docs/decisions/0003-access-model.md`). If the script says that the user exists with another ID, copy that ID into `ORGANIZER_USER_ID` in `server/.env`. In production, set `ORGANIZER_USER_ID` to the ID of the organizer in Supabase Auth. The server does not start without it.
 
-Sign in with the test email and password in `server/.env.example`. The `.env.example` files hold the public demo keys of local Supabase. Run `supabase status` to see them again.
+Sign in with the test email and password in `server/.env.example`. The password form shows only when `VITE_ENABLE_PASSWORD_SIGN_IN` is `true` in `client/.env`. If your `client/.env` is older than this variable, add the line from `client/.env.example`. The `.env.example` files hold the public demo keys of local Supabase. Run `supabase status` to see them again.
 
 Local Supabase uses ports 54321 (API) and 54322 (database). Change them in `supabase/config.toml` if they clash with another program.
 

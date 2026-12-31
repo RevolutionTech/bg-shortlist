@@ -1,14 +1,13 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { AppShell } from "@/components/app-shell";
 import { GamesPage } from "@/components/games/games-page";
 import { type GamesSearchParams, validateGamesSearch } from "@/games/search-params";
+import { requireOrganizer } from "@/lib/require-organizer";
 
 export const Route = createFileRoute("/")({
   validateSearch: validateGamesSearch,
-  beforeLoad: async ({ context }) => {
-    if (!(await context.auth.getAccessToken())) throw redirect({ to: "/sign-in" });
-  },
+  beforeLoad: requireOrganizer,
   component: GamesRoute,
 });
 

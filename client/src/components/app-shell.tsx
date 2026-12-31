@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { accountQueryOptions } from "@/lib/account-query";
 import { useApi, useSyncStatus } from "@/lib/queries";
 import { hasSyncProblem, SyncStatusDialog, TimeText } from "./sync-status-dialog";
 
@@ -23,17 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const api = useApi();
   const navigate = useNavigate();
 
-  const organizer = useQuery({
-    queryKey: ["me"],
-    queryFn: async () => {
-      const response = await api.api.me.$get();
-      // The type of the response leaves out 401, which only the sign-in check can send.
-      const status: number = response.status;
-      if (status === 401) return null;
-      if (!response.ok) throw new Error(`Loading the account failed with status ${status}.`);
-      return response.json();
-    },
-  });
+  const organizer = useQuery(accountQueryOptions(api));
 
   const syncStatus = useSyncStatus();
   const [isShowingSyncStatus, setIsShowingSyncStatus] = useState(false);

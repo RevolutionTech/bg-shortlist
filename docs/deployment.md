@@ -21,6 +21,7 @@ You need two connection strings. They are the same ones that where-to-play uses.
    - `ORGANIZER_USER_ID`: the ID of the organizer in Supabase Auth. The server does not start without it.
    - `SUPABASE_URL`: the URL of the Supabase project. The server reads the public keys from `$SUPABASE_URL/auth/v1/.well-known/jwks.json` to check the organizer's token.
    - `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`: the URL and the publishable key of the Supabase project. `vercel build` puts them into the client bundle, so set them before the first build.
+   - `VITE_ENABLE_PASSWORD_SIGN_IN`: set it to `true` for the first deploy with Google sign-in, so that the organizer is not locked out if Google sign-in fails. Set it before that deploy, because `vercel build` puts it into the client bundle. Remove it later (see [Google sign-in](#google-sign-in)).
    - Do not set `SUPABASE_JWT_SECRET`. It is only for local Supabase. When it is set, the server checks tokens with it and ignores the public keys.
 3. Create an access token under **Account Settings → Tokens**. You can use the token of where-to-play.
 4. Read `orgId` and `projectId` from `.vercel/project.json`. If the file is missing, run `pnpm dlx vercel link` from the repo root. Git ignores this file.
@@ -43,6 +44,18 @@ Then run the **Deploy** workflow from the Actions tab.
 3. Wait until Vercel shows the domain as valid. Vercel then issues the HTTPS certificate.
 
 There is no health check. The daily health check of where-to-play keeps the shared Supabase project active.
+
+## Google sign-in
+
+The organizer signs in with Google. See [0009](decisions/0009-google-sign-in.md) for why.
+
+Google sign-in keeps the same Supabase user, and so the same `ORGANIZER_USER_ID`, only when the Google email is the same verified email as the existing organizer account.
+
+1. where-to-play owns the Google provider settings of the shared project. Confirm that the provider is on. If it is off, the button opens an error page of Supabase.
+2. In Supabase, add `https://<production domain>/sign-in` to **Authentication → URL Configuration → Redirect URLs**. Supabase compares the full URL, so the domain alone is not enough. If the URL is not in the list, Supabase sends the user to the Site URL, which can be where-to-play. Do not change the Site URL without checking where-to-play, because both apps share it.
+3. Sign in with Google in production, and confirm that the games page loads.
+4. In Supabase, confirm that there is still one organizer user, now with the providers `email` and `google`. If there is a second user, set `ORGANIZER_USER_ID` to the ID of the Google user and redeploy.
+5. Remove `VITE_ENABLE_PASSWORD_SIGN_IN` from production and redeploy. The email provider in Supabase can then be turned off, which removes password attacks. That setting applies to the whole project, so check where-to-play first.
 
 ## Operations
 
