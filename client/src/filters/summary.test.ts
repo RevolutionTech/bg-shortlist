@@ -4,6 +4,14 @@ import { buildChips } from "./chips";
 import { describeCriterion, type NameLookup, summarizeFilter } from "./summary";
 
 const names: NameLookup = {
+  publishers: new Map([
+    [20, "Z-Man Games"],
+    [21, "KOSMOS"],
+  ]),
+  categories: new Map([
+    [30, "Card Game"],
+    [31, "Economic"],
+  ]),
   mechanics: new Map([
     [1, "Dice Rolling"],
     [2, "Worker Placement"],
@@ -118,6 +126,31 @@ describe("text of a criterion", () => {
     expect(describeCriterion(mechanics, names)).toBe(
       "Mechanic: Dice Rolling, Worker Placement, #3 and 2 more",
     );
+  });
+
+  it("says any or all of the categories", () => {
+    const categories: CriterionNode = {
+      kind: "criterion",
+      not: false,
+      criterion: "category",
+      match: { type: "hasAnyOf", values: [30, 31] },
+    };
+
+    expect(describeCriterion(categories, names)).toBe("Category: Card Game or Economic");
+    expect(
+      describeCriterion({ ...categories, match: { type: "hasAllOf", values: [30, 31] } }, names),
+    ).toBe("Category: Card Game and Economic");
+  });
+
+  it("lists the primary publishers with or", () => {
+    const publishers: CriterionNode = {
+      kind: "criterion",
+      not: false,
+      criterion: "primaryPublisher",
+      match: { type: "isOneOf", values: [20, 21] },
+    };
+
+    expect(describeCriterion(publishers, names)).toBe("Primary publisher: Z-Man Games or KOSMOS");
   });
 
   it("says where a play count applies", () => {

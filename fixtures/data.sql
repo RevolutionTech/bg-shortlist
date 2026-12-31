@@ -90,6 +90,12 @@ insert into bgg.games (
   (900303, 'Taxonomy One Mechanic One Family', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
   (900304, 'Taxonomy No Mechanics No Families', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
   (900305, 'Taxonomy Workers Mechanic Three Families', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
+  -- Categories and primary publisher
+  (900311, 'Taxonomy Three Categories Publisher One', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
+  (900312, 'Taxonomy Two Categories Publisher Two', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
+  (900313, 'Taxonomy One Category Publisher Three', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
+  (900314, 'Taxonomy No Categories With Publisher', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
+  (900315, 'Taxonomy One Category No Publisher', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
   -- Plays
   (900401, 'Plays Once At Home', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
   (900402, 'Plays Three In One Row At Home', 2010, 2, 4, 30, 60, null, null, 'base_game', null),
@@ -131,6 +137,26 @@ insert into bgg.games (
 
 insert into bgg.game_names (bgg_id, name)
 select bgg_id, name from bgg.games where bgg_id >= 900001;
+
+insert into bgg.categories (id, name) values
+  (9201, 'Test Category Dice'),
+  (9202, 'Test Category Cards'),
+  (9203, 'Test Category Animals');
+
+insert into bgg.game_categories (bgg_id, category_id) values
+  (900311, 9201), (900311, 9202), (900311, 9203),
+  (900312, 9201), (900312, 9202),
+  (900313, 9201),
+  (900315, 9203);
+
+insert into bgg.publishers (id, name) values
+  (9301, 'Test Publisher Zulu'),
+  (9302, 'Test Publisher Alpha'),
+  (9303, 'Test Publisher Mike');
+
+update bgg.games set primary_publisher_id = 9301 where bgg_id in (900311, 900314);
+update bgg.games set primary_publisher_id = 9302 where bgg_id = 900312;
+update bgg.games set primary_publisher_id = 9303 where bgg_id = 900313;
 
 insert into bgg.mechanics (id, name) values
   (9001, 'Test Mechanic Dice'),

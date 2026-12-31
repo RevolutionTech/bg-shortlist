@@ -10,6 +10,11 @@ create schema bgg;
 
 create type bgg.game_type as enum ('base_game', 'expansion');
 
+create table bgg.publishers (
+  id integer primary key,
+  name text not null
+);
+
 create table bgg.games (
   bgg_id integer primary key,
   name text not null,
@@ -25,8 +30,10 @@ create table bgg.games (
   weight real,
   image_url text,
   created_at timestamp with time zone not null default now(),
-  updated_at timestamp with time zone not null default now()
+  updated_at timestamp with time zone not null default now(),
+  primary_publisher_id integer references bgg.publishers (id) on delete set null
 );
+create index games_primary_publisher_id_idx on bgg.games using btree (primary_publisher_id);
 
 create table bgg.game_names (
   bgg_id integer not null references bgg.games (bgg_id) on delete cascade,
@@ -39,6 +46,18 @@ create table bgg.game_names (
 create index game_names_bgg_id_idx on bgg.game_names using btree (bgg_id);
 create index game_names_name_normalized_trgm_idx on bgg.game_names
   using gin (name_normalized extensions.gin_trgm_ops);
+
+create table bgg.categories (
+  id integer primary key,
+  name text not null
+);
+
+create table bgg.game_categories (
+  bgg_id integer not null references bgg.games (bgg_id) on delete cascade,
+  category_id integer not null references bgg.categories (id) on delete cascade,
+  primary key (bgg_id, category_id)
+);
+create index game_categories_category_id_idx on bgg.game_categories using btree (category_id);
 
 create table bgg.mechanics (
   id integer primary key,
@@ -133,7 +152,8 @@ declare
 begin
   foreach table_name in array array[
     'games', 'game_names', 'mechanics', 'game_mechanics', 'families', 'game_families',
-    'player_count_votes', 'users', 'collection_items', 'plays', 'game_tags', 'sync_runs'
+    'player_count_votes', 'users', 'collection_items', 'plays', 'game_tags', 'sync_runs',
+    'publishers', 'categories', 'game_categories'
   ] loop
     execute format('alter table bgg.%I enable row level security', table_name);
     execute format(

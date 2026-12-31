@@ -15,12 +15,14 @@ const factOf = (dialog: HTMLElement, label: string) =>
   within(dialog).getByText(label).nextElementSibling;
 
 describe("the details of a game on the games page", () => {
-  it("shows the player counts, the mechanics and the description", async () => {
+  it("shows the player counts, the publisher, the categories, the mechanics and the description", async () => {
     startFakeServer({
       games: [catan],
       details: {
         13: {
           description: "Trade &amp; build.&#10;&#10;Not <b>bold</b>.",
+          primaryPublisher: "KOSMOS",
+          categories: ["Economic", "Negotiation"],
           mechanics: ["Dice Rolling", "Trading"],
           playerCounts: [
             { players: 2, isPlus: false, isBest: false, isRecommended: false },
@@ -37,6 +39,10 @@ describe("the details of a game on the games page", () => {
     const dialog = await screen.findByRole("dialog", { name: "Catan" });
     expect(await within(dialog).findByText("Dice Rolling, Trading")).toBeInTheDocument();
     expect(factOf(dialog, "Best with")).toHaveTextContent("4 players");
+    expect(factOf(dialog, "Primary publisher")).toHaveTextContent("KOSMOS");
+    expect(within(dialog).getByRole("region", { name: "Categories" })).toHaveTextContent(
+      "Economic, Negotiation",
+    );
     expect(factOf(dialog, "Recommended with")).toHaveTextContent("3–4 players");
     expect(factOf(dialog, "Weight")).toHaveTextContent("2.3");
     expect(within(dialog).getByRole("region", { name: "Description" })).toHaveTextContent(
@@ -51,7 +57,7 @@ describe("the details of a game on the games page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("says when the game has no description and no poll", async () => {
+  it("says when the game has no description, poll, publisher or categories", async () => {
     startFakeServer({ games: [catan] });
     renderApp("/", signedIn());
 
@@ -60,6 +66,8 @@ describe("the details of a game on the games page", () => {
     const dialog = await screen.findByRole("dialog", { name: "Catan" });
     expect(await within(dialog).findByText("This game has no description.")).toBeInTheDocument();
     expect(factOf(dialog, "Best with")).toHaveTextContent("—");
+    expect(factOf(dialog, "Primary publisher")).toHaveTextContent("—");
+    expect(within(dialog).queryByRole("region", { name: "Categories" })).not.toBeInTheDocument();
   });
 
   it("keeps the known facts when the details do not load, and can try again", async () => {

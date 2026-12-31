@@ -22,6 +22,8 @@ export const PERF_GAME_COUNT = 20_000;
 export const PERF_FIRST_GAME_ID = 2_000_001;
 const MECHANIC_COUNT = 200;
 const FAMILY_COUNT = 500;
+const CATEGORY_COUNT = 85;
+const PUBLISHER_COUNT = 3_000;
 const COLLECTION_COUNT = 30;
 const COLLECTION_GAME_COUNT = 40_000;
 const COLLECTION_ITEM_COUNT = 1_500;
@@ -46,7 +48,15 @@ async function insertInBatches(sql: postgres.Sql, table: string, rows: Row[]) {
 /** Fills the bgg and where_to_play tables with data that has the size of the real database. */
 export async function generatePerfData(sql: postgres.Sql, seed = 20260101) {
   const random = createRandom(seed);
+  // A separate sequence, so that categories and publishers do not change the other generated data.
+  const taxonomyRandom = createRandom(seed + 1);
   const gameIds = Array.from({ length: PERF_GAME_COUNT }, (_, index) => PERF_FIRST_GAME_ID + index);
+
+  const publishers = Array.from({ length: PUBLISHER_COUNT }, (_, index) => ({
+    id: index + 1,
+    name: `Perf Publisher ${index + 1}`,
+  }));
+  await insertInBatches(sql, "bgg.publishers", publishers);
 
   const games: Row[] = gameIds.map((bgg_id, index) => {
     const minPlayers = random.integer(1, 4);
@@ -63,6 +73,9 @@ export async function generatePerfData(sql: postgres.Sql, seed = 20260101) {
       bgg_rank: random.chance(0.3) ? null : index + 1,
       type: random.chance(0.15) ? "expansion" : "base_game",
       weight: random.chance(0.1) ? null : Math.round((1 + random.next() * 4) * 10) / 10,
+      primary_publisher_id: taxonomyRandom.chance(0.05)
+        ? null
+        : taxonomyRandom.integer(1, PUBLISHER_COUNT),
     };
   });
   await insertInBatches(sql, "bgg.games", games);
@@ -82,6 +95,21 @@ export async function generatePerfData(sql: postgres.Sql, seed = 20260101) {
     name: `Perf Family ${index + 1}`,
   }));
   await insertInBatches(sql, "bgg.families", families);
+
+  const categories = Array.from({ length: CATEGORY_COUNT }, (_, index) => ({
+    id: index + 1,
+    name: `Perf Category ${index + 1}`,
+  }));
+  await insertInBatches(sql, "bgg.categories", categories);
+  const gameCategories: Row[] = [];
+  for (const bgg_id of gameIds) {
+    const categoryIds = new Set<number>();
+    for (let count = taxonomyRandom.integer(1, 4); categoryIds.size < count; ) {
+      categoryIds.add(taxonomyRandom.integer(1, CATEGORY_COUNT));
+    }
+    for (const category_id of categoryIds) gameCategories.push({ bgg_id, category_id });
+  }
+  await insertInBatches(sql, "bgg.game_categories", gameCategories);
 
   const gameMechanics: Row[] = [];
   const gameFamilies: Row[] = [];

@@ -18,6 +18,7 @@ import { criterionLabel } from "@/filters/criteria";
 import { useFilterOptions } from "@/lib/queries";
 import {
   BestPlayerCountForm,
+  CategoryForm,
   CollectionForm,
   CollectionStatusForm,
   FamilyForm,
@@ -28,6 +29,7 @@ import {
   OfficialPlayerCountForm,
   PlayCountForm,
   PlayingTimeForm,
+  PrimaryPublisherForm,
   RecommendedPlayerCountForm,
   TagsForm,
   YearForm,
@@ -56,6 +58,10 @@ function CriterionForm({ criterion, initial, context, onChange }: FormProps) {
       return <GameTypeForm {...shared} initial={initial as never} />;
     case "collectionStatus":
       return <CollectionStatusForm {...shared} initial={initial as never} />;
+    case "primaryPublisher":
+      return <PrimaryPublisherForm {...shared} initial={initial as never} />;
+    case "category":
+      return <CategoryForm {...shared} initial={initial as never} />;
     case "mechanic":
       return <MechanicForm {...shared} initial={initial as never} />;
     case "family":

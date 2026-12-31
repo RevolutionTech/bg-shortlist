@@ -150,6 +150,78 @@ function pickerItems<Id extends number>(entries: { id: Id; name: string }[] | un
   return (entries ?? []).map((entry): PickerItem<Id> => ({ id: entry.id, label: entry.name }));
 }
 
+export function PrimaryPublisherForm({
+  initial,
+  context,
+  onChange,
+}: FormProps<"primaryPublisher">) {
+  const [values, setValues] = useState<number[]>(initial?.match.values ?? []);
+  const items = useMemo(() => pickerItems(context.options?.publishers), [context.options]);
+  useReportCriterion<CriterionNode>(
+    values.length === 0
+      ? null
+      : {
+          kind: "criterion",
+          not: isNegated(initial),
+          criterion: "primaryPublisher",
+          match: { type: "isOneOf", values },
+        },
+    onChange,
+  );
+  return (
+    <FormSection>
+      <ValuePicker
+        noun="publishers"
+        items={items}
+        selected={values}
+        onChange={setValues}
+        availableOption="primaryPublisher"
+        otherFilter={context.otherFilter}
+        searchText={context.searchText}
+      />
+    </FormSection>
+  );
+}
+
+export function CategoryForm({ initial, context, onChange }: FormProps<"category">) {
+  const [matchType, setMatchType] = useState(initial?.match.type ?? "hasAnyOf");
+  const [values, setValues] = useState<number[]>(initial?.match.values ?? []);
+  const items = useMemo(() => pickerItems(context.options?.categories), [context.options]);
+  useReportCriterion<CriterionNode>(
+    values.length === 0
+      ? null
+      : {
+          kind: "criterion",
+          not: isNegated(initial),
+          criterion: "category",
+          match: { type: matchType, values },
+        },
+    onChange,
+  );
+  return (
+    <FormSection>
+      <ChoiceField
+        legend="A game matches when it has"
+        value={matchType}
+        onChange={setMatchType}
+        choices={[
+          { value: "hasAnyOf", label: "Any of these categories" },
+          { value: "hasAllOf", label: "All of these categories" },
+        ]}
+      />
+      <ValuePicker
+        noun="categories"
+        items={items}
+        selected={values}
+        onChange={setValues}
+        availableOption="category"
+        otherFilter={context.otherFilter}
+        searchText={context.searchText}
+      />
+    </FormSection>
+  );
+}
+
 export function MechanicForm({ initial, context, onChange }: FormProps<"mechanic">) {
   const [matchType, setMatchType] = useState(initial?.match.type ?? "hasAnyOf");
   const [values, setValues] = useState<number[]>(initial?.match.values ?? []);

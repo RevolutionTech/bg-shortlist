@@ -45,6 +45,24 @@ describe("filter options", () => {
     ]);
   });
 
+  it("lists categories and publishers by name", async () => {
+    const response = await organizer.get("/api/filter-options");
+    const options = await organizer.readJson<{
+      categories: { id: number; name: string }[];
+      publishers: { id: number; name: string }[];
+    }>(response);
+    expect(options.categories).toEqual([
+      { id: 9203, name: "Test Category Animals" },
+      { id: 9202, name: "Test Category Cards" },
+      { id: 9201, name: "Test Category Dice" },
+    ]);
+    expect(options.publishers).toEqual([
+      { id: 9302, name: "Test Publisher Alpha" },
+      { id: 9303, name: "Test Publisher Mike" },
+      { id: 9301, name: "Test Publisher Zulu" },
+    ]);
+  });
+
   it("lists the inventory locations, play locations and tags of the organizer only", async () => {
     const response = await organizer.get("/api/filter-options");
     const options = await organizer.readJson<{
@@ -115,6 +133,26 @@ describe("available values", () => {
       { value: 9001, gameCount: 2 },
       { value: 9002, gameCount: 1 },
       { value: 9003, gameCount: 1 },
+    ]);
+  });
+
+  // 900311: three categories, publisher 9301. 900312: dice cards, 9302. 900313: dice, 9303.
+  // 900314: publisher 9301. 900315: animals, no publisher.
+  const namedTaxonomy = { search: "taxonomy" };
+
+  it("counts the games of each category", async () => {
+    expect(await available({ option: "category", ...namedTaxonomy })).toEqual([
+      { value: 9201, gameCount: 3 },
+      { value: 9202, gameCount: 2 },
+      { value: 9203, gameCount: 2 },
+    ]);
+  });
+
+  it("counts the games of each publisher, with no value for a missing publisher", async () => {
+    expect(await available({ option: "primaryPublisher", ...namedTaxonomy })).toEqual([
+      { value: 9301, gameCount: 2 },
+      { value: 9302, gameCount: 1 },
+      { value: 9303, gameCount: 1 },
     ]);
   });
 

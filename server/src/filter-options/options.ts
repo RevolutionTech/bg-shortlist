@@ -4,6 +4,8 @@ import type { FilterDefinition } from "../filters/definition";
 import { compileWhereFor } from "../games/search";
 
 export type FilterOptions = {
+  publishers: { id: number; name: string }[];
+  categories: { id: number; name: string }[];
   mechanics: { id: number; name: string }[];
   families: { id: number; name: string }[];
   inventoryLocations: string[];
@@ -32,6 +34,12 @@ async function readBggUsername(transaction: Transaction) {
 export async function listFilterOptions(transaction: Transaction): Promise<FilterOptions> {
   const bggUsername = await readBggUsername(transaction);
 
+  const publishers = await transaction.execute<{ id: number; name: string }>(
+    sql`select id::integer as id, name from bgg.publishers order by name, id`,
+  );
+  const categories = await transaction.execute<{ id: number; name: string }>(
+    sql`select id::integer as id, name from bgg.categories order by name, id`,
+  );
   const mechanics = await transaction.execute<{ id: number; name: string }>(
     sql`select id::integer as id, name from bgg.mechanics order by name, id`,
   );
@@ -56,6 +64,8 @@ export async function listFilterOptions(transaction: Transaction): Promise<Filte
     order by value`);
 
   return {
+    publishers: [...publishers],
+    categories: [...categories],
     mechanics: [...mechanics],
     families: [...families],
     collections: [...collections],
@@ -66,6 +76,8 @@ export async function listFilterOptions(transaction: Transaction): Promise<Filte
 }
 
 export const AVAILABLE_OPTIONS = [
+  "primaryPublisher",
+  "category",
   "mechanic",
   "family",
   "inventoryLocation",
@@ -78,6 +90,14 @@ export type AvailableOption = (typeof AVAILABLE_OPTIONS)[number];
 // The query text comes from this fixed map and never from the request. Each query counts the
 // games that match `where`, for each value of the option.
 const COUNT_QUERIES: Record<AvailableOption, (where: SQL, bggUsername: string) => SQL> = {
+  primaryPublisher: (where) => sql`
+    select g.primary_publisher_id as value, count(*)::integer as game_count
+    from bgg.games g
+    where g.primary_publisher_id is not null and ${where} group by g.primary_publisher_id`,
+  category: (where) => sql`
+    select gc.category_id as value, count(*)::integer as game_count
+    from bgg.games g join bgg.game_categories gc on gc.bgg_id = g.bgg_id
+    where ${where} group by gc.category_id`,
   mechanic: (where) => sql`
     select gm.mechanic_id as value, count(*)::integer as game_count
     from bgg.games g join bgg.game_mechanics gm on gm.bgg_id = g.bgg_id

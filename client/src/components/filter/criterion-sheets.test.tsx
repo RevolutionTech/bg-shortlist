@@ -565,3 +565,152 @@ describe("only values with results", () => {
     );
   });
 });
+
+const filterAddress = (criterionNode: object) =>
+  `/?filter=${encodeURIComponent(
+    JSON.stringify({
+      version: 1,
+      root: { kind: "group", operator: "and", not: false, children: [criterionNode] },
+    }),
+  )}`;
+
+describe("categories", () => {
+  const categories = [
+    { id: 1, name: "Card Game" },
+    { id: 2, name: "Economic" },
+    { id: 3, name: "Wargame" },
+  ];
+
+  it("finds categories by search and adds them as any or all", async () => {
+    const server = startServer({ options: { categories } });
+    await openCriterionSheet("Categories");
+
+    await userEvent.type(
+      await screen.findByRole("searchbox", { name: "Search categories" }),
+      "econ",
+    );
+    expect(screen.queryByRole("checkbox", { name: "Card Game" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Economic" }));
+    await userEvent.click(screen.getByRole("radio", { name: "All of these categories" }));
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "category",
+        match: { type: "hasAllOf", values: [2] },
+      }),
+    );
+  });
+
+  it("shows the values of a criterion when it is edited, and saves the change", async () => {
+    const server = startServer({ options: { categories } });
+    renderApp(
+      filterAddress({
+        kind: "criterion",
+        not: false,
+        criterion: "category",
+        match: { type: "hasAllOf", values: [1] },
+      }),
+      fakeAuth({ accessToken: "valid-token" }),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Category: Card Game" }));
+    expect(screen.getByRole("radio", { name: "All of these categories" })).toBeChecked();
+    expect(await screen.findByRole("checkbox", { name: "Card Game" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Any of these categories" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Wargame" }));
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "category",
+        match: { type: "hasAnyOf", values: [1, 3] },
+      }),
+    );
+  });
+
+  it("lists only the categories with results when asked", async () => {
+    startServer({
+      options: { categories },
+      availableValues: ({ option }) => (option === "category" ? [{ value: 2, gameCount: 5 }] : []),
+    });
+    await openCriterionSheet("Categories");
+
+    await userEvent.click(await screen.findByRole("switch", { name: "Only values with results" }));
+
+    expect(await screen.findByText("5 games")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Economic" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Card Game" })).not.toBeInTheDocument();
+  });
+});
+
+describe("primary publisher", () => {
+  const publishers = [
+    { id: 1, name: "Z-Man Games" },
+    { id: 2, name: "KOSMOS" },
+    { id: 3, name: "Stonemaier Games" },
+  ];
+
+  it("finds publishers by search and adds them, with no any or all choice", async () => {
+    const server = startServer({ options: { publishers } });
+    await openCriterionSheet("Primary publisher");
+
+    await userEvent.type(
+      await screen.findByRole("searchbox", { name: "Search publishers" }),
+      "kos",
+    );
+    expect(screen.queryByRole("checkbox", { name: "Z-Man Games" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "KOSMOS" }));
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "primaryPublisher",
+        match: { type: "isOneOf", values: [2] },
+      }),
+    );
+  });
+
+  it("shows the values of a criterion when it is edited, and saves the change", async () => {
+    const server = startServer({ options: { publishers } });
+    renderApp(
+      filterAddress({
+        kind: "criterion",
+        not: false,
+        criterion: "primaryPublisher",
+        match: { type: "isOneOf", values: [1] },
+      }),
+      fakeAuth({ accessToken: "valid-token" }),
+    );
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Edit Primary publisher: Z-Man Games" }),
+    );
+    expect(await screen.findByRole("checkbox", { name: "Z-Man Games" })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Stonemaier Games" }));
+    await userEvent.click(confirm());
+
+    await waitFor(() =>
+      expect(lastCriterionSent(server)).toMatchObject({
+        criterion: "primaryPublisher",
+        match: { type: "isOneOf", values: [1, 3] },
+      }),
+    );
+  });
+
+  it("lists only the publishers with results when asked", async () => {
+    startServer({
+      options: { publishers },
+      availableValues: ({ option }) =>
+        option === "primaryPublisher" ? [{ value: 3, gameCount: 9 }] : [],
+    });
+    await openCriterionSheet("Primary publisher");
+
+    await userEvent.click(await screen.findByRole("switch", { name: "Only values with results" }));
+
+    expect(await screen.findByText("9 games")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Stonemaier Games" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "KOSMOS" })).not.toBeInTheDocument();
+  });
+});

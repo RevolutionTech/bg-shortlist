@@ -34,7 +34,7 @@ This repo shares one Supabase project with where-to-play. where-to-play owns the
   - `src/db/local-setup.ts`: builds a local database from `fixtures/` and the migrations.
   - `src/filters/`: the filter engine. `definition.ts` is the Zod schema of a filter (no Node APIs, so the client can import it). `compile.ts` turns a filter into SQL. `resolve-references.ts` replaces saved filter references. `saved-filters.ts` and `routes.ts` are the `/api/filters` API.
   - `src/perf/`: data generator and speed test for `pnpm test:perf`.
-  - `src/games/`: `/api/games/count`, `/api/games/search` (with the `search` text) and `/api/games/random` (one game from all results). `sorts.ts` is shared with the client. `details.ts` is `/api/games/:bggId` (description, mechanics, player count poll). The SQL function `bg_shortlist.game_details` has the same poll rules as `src/filters/compile.ts`. Change both together.
+  - `src/games/`: `/api/games/count`, `/api/games/search` (with the `search` text) and `/api/games/random` (one game from all results). `sorts.ts` is shared with the client. `details.ts` is `/api/games/:bggId` (description, primary publisher, categories, mechanics, player count poll). The SQL function `bg_shortlist.game_details` has the same poll rules as `src/filters/compile.ts`. Change both together.
   - `src/filter-options/`: `/api/filter-options` (values to pick from) and `/api/filter-options/available` (values that give results).
   - `src/settings/`: `/api/settings/chips`.
   - `src/sync-status/`: `/api/sync-status`. It reads `bgg.sync_runs` of where-to-play. `sync-status.ts` has the rules of success and failure.

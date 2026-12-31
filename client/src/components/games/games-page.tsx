@@ -164,6 +164,8 @@ export function GamesPage({
 
   const names: NameLookup = useMemo(
     () => ({
+      publishers: new Map((options.data?.publishers ?? []).map((entry) => [entry.id, entry.name])),
+      categories: new Map((options.data?.categories ?? []).map((entry) => [entry.id, entry.name])),
       mechanics: new Map((options.data?.mechanics ?? []).map((entry) => [entry.id, entry.name])),
       families: new Map((options.data?.families ?? []).map((entry) => [entry.id, entry.name])),
       collections: new Map(

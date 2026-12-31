@@ -79,6 +79,17 @@ function compileCriterion(node: CriterionNode, context: CompileContext): SQL {
       return sql`(${joinWith(" and ", eachStatus)})`;
     }
 
+    case "primaryPublisher":
+      return sql`g.primary_publisher_id in ${list(distinct(node.match.values))}`;
+
+    case "category":
+      return compileLinkedIds(
+        sql.raw("bgg.game_categories"),
+        sql.raw("category_id"),
+        node.match.values,
+        node.match.type === "hasAllOf",
+      );
+
     case "mechanic":
       return compileLinkedIds(
         sql.raw("bgg.game_mechanics"),
