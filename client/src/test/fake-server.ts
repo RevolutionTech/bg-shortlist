@@ -25,6 +25,8 @@ export type FakeSavedFilter = {
 const NOW = "2026-01-01T00:00:00.000Z";
 
 export const EMPTY_OPTIONS: FilterOptions = {
+  publishers: [],
+  categories: [],
   mechanics: [],
   families: [],
   inventoryLocations: [],
@@ -211,6 +213,8 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
   const detailsOf = (bggId: number): GameDetails => ({
     bggId,
     description: null,
+    primaryPublisher: null,
+    categories: [],
     mechanics: [],
     playerCounts: [],
     ...settings.details?.[bggId],

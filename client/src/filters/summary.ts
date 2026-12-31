@@ -10,6 +10,8 @@ import { orderedChildren } from "./tree";
 
 /** The names of the things that criteria point to by id. */
 export type NameLookup = {
+  publishers: ReadonlyMap<number, string>;
+  categories: ReadonlyMap<number, string>;
   mechanics: ReadonlyMap<number, string>;
   families: ReadonlyMap<number, string>;
   collections: ReadonlyMap<number, string>;
@@ -17,6 +19,8 @@ export type NameLookup = {
 };
 
 export const EMPTY_NAMES: NameLookup = {
+  publishers: new Map(),
+  categories: new Map(),
   mechanics: new Map(),
   families: new Map(),
   collections: new Map(),
@@ -96,6 +100,16 @@ export function describeCriterion(node: CriterionNode, names: NameLookup = EMPTY
       const labels = node.match.values.map((status: CollectionStatus) => STATUS_LABELS[status]);
       return joinList(labels, node.match.type === "isOneOf" ? "or" : "and");
     }
+    case "primaryPublisher":
+      return `Primary publisher: ${joinList(
+        node.match.values.map((id) => lookup(names.publishers, id)),
+        "or",
+      )}`;
+    case "category":
+      return `Category: ${joinList(
+        node.match.values.map((id) => lookup(names.categories, id)),
+        node.match.type === "hasAnyOf" ? "or" : "and",
+      )}`;
     case "mechanic":
       return `Mechanic: ${joinList(
         node.match.values.map((id) => lookup(names.mechanics, id)),

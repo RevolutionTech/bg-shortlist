@@ -78,6 +78,61 @@ describe("family", () => {
   });
 });
 
+// Categories (9201 dice, 9202 cards, 9203 animals) and primary publishers (9301, 9302, 9303):
+//   900311: categories 9201 9202 9203, publisher 9301
+//   900312: categories 9201 9202,      publisher 9302
+//   900313: category 9201,             publisher 9303
+//   900314: no categories,             publisher 9301
+//   900315: category 9203,             no publisher
+const categoryIds = (type: "hasAnyOf" | "hasAllOf", values: number[], not = false) =>
+  organizer.matchingIds(
+    filterOf(criterion({ criterion: "category", match: { type, values } }, { not })),
+    900311,
+    900315,
+  );
+
+const publisherIds = (values: number[], not = false) =>
+  organizer.matchingIds(
+    filterOf(
+      criterion({ criterion: "primaryPublisher", match: { type: "isOneOf", values } }, { not }),
+    ),
+    900311,
+    900315,
+  );
+
+describe("category", () => {
+  it("matches games with any of the categories", async () => {
+    expect(await categoryIds("hasAnyOf", [9202])).toEqual([900311, 900312]);
+    expect(await categoryIds("hasAnyOf", [9202, 9203])).toEqual([900311, 900312, 900315]);
+  });
+
+  it("matches games with all of the categories", async () => {
+    expect(await categoryIds("hasAllOf", [9201, 9202])).toEqual([900311, 900312]);
+    expect(await categoryIds("hasAllOf", [9201, 9202, 9203])).toEqual([900311]);
+  });
+
+  it("matches games without the category when negated, including games with no categories", async () => {
+    expect(await categoryIds("hasAnyOf", [9201], true)).toEqual([900314, 900315]);
+    expect(await categoryIds("hasAllOf", [9201, 9203], true)).toEqual([
+      900312, 900313, 900314, 900315,
+    ]);
+  });
+});
+
+describe("primary publisher", () => {
+  it("matches the games of one publisher", async () => {
+    expect(await publisherIds([9301])).toEqual([900311, 900314]);
+  });
+
+  it("matches the games of any of several publishers", async () => {
+    expect(await publisherIds([9302, 9303])).toEqual([900312, 900313]);
+  });
+
+  it("matches other publishers when negated, including games with no publisher", async () => {
+    expect(await publisherIds([9301], true)).toEqual([900312, 900313, 900315]);
+  });
+});
+
 describe("tags", () => {
   // Tags of LucasConnors: 900801 has A and B, 900802 has A, 900803 has B and C, 900804 has none.
   // OtherPerson tagged 900805 with A.

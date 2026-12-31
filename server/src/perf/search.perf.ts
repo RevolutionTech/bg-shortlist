@@ -94,6 +94,14 @@ async function buildMainFilter() {
         }),
         criterion({ criterion: "playCount", match: { type: "atLeast", count: 1 } }, { not: true }),
       ]),
+      criterion({ criterion: "category", match: { type: "hasAllOf", values: [1, 2] } }),
+      criterion({
+        criterion: "primaryPublisher",
+        match: {
+          type: "isOneOf",
+          values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        },
+      }),
       criterion({ criterion: "mechanic", match: { type: "hasAllOf", values: [1, 2] } }),
       criterion({ criterion: "collection", match: { type: "isInAnyOf", values: [1, 2, 3] } }),
     ]),
@@ -173,9 +181,9 @@ describe("filter speed on 20,000 games", () => {
     expect(Math.max(...searchTimes)).toBeLessThan(LIMIT_MILLISECONDS);
   });
 
-  it("lists the values with results of mechanics and families in under one second", async () => {
+  it("lists the values with results of publishers, categories, mechanics and families in under one second", async () => {
     const filter = mainFilter;
-    for (const option of ["mechanic", "family"] as const) {
+    for (const option of ["primaryPublisher", "category", "mechanic", "family"] as const) {
       const times: number[] = [];
       const body = { filter, option };
 

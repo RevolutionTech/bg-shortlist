@@ -194,3 +194,75 @@ test("the play count sheet with every subfilter does not scroll sideways", async
   await page.getByLabel("Players", { exact: true }).fill("4");
   await expect(page.getByRole("button", { name: "Confirm" })).toBeDisabled();
 });
+
+test("a category criterion can be saved, reopened and edited", async ({ page }) => {
+  await readGameCount(page);
+  const editor = await openFilterEditor(page);
+  await editor.getByRole("button", { name: "Add to Main group" }).click();
+  await page.getByRole("menuitem", { name: "Add criterion" }).click();
+  await page.getByRole("button", { name: "Categories", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search categories" }).fill("cards");
+  await page.getByRole("checkbox", { name: "Test Category Cards" }).check();
+  await page.getByRole("button", { name: "Confirm" }).click();
+
+  await expect(editor.getByTestId("filter-summary")).toHaveText("Category: Test Category Cards");
+  await expect(editor.getByText("2 games")).toBeVisible();
+
+  await editor.getByRole("button", { name: "Saved filters" }).click();
+  await page.getByRole("menuitem", { name: "Save as…" }).click();
+  await page.getByLabel("Name").fill("Card category");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.getByText("Card category")).toBeVisible();
+
+  await page.reload();
+  const reloadedEditor = await openFilterEditor(page);
+  await expect(reloadedEditor.getByTestId("filter-summary")).toHaveText(
+    "Category: Test Category Cards",
+  );
+  await reloadedEditor.getByRole("button", { name: "Edit Category: Test Category Cards" }).click();
+  await page.getByRole("checkbox", { name: "Test Category Animals" }).check();
+  await page.getByRole("button", { name: "Confirm" }).click();
+
+  await expect(reloadedEditor.getByTestId("filter-summary")).toHaveText(
+    "Category: Test Category Cards or Test Category Animals",
+  );
+  await expect(reloadedEditor.getByText("3 games")).toBeVisible();
+});
+
+test("a primary publisher criterion can be saved, reopened and edited", async ({ page }) => {
+  await readGameCount(page);
+  const editor = await openFilterEditor(page);
+  await editor.getByRole("button", { name: "Add to Main group" }).click();
+  await page.getByRole("menuitem", { name: "Add criterion" }).click();
+  await page.getByRole("button", { name: "Primary publisher", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search publishers" }).fill("zulu");
+  await page.getByRole("checkbox", { name: "Test Publisher Zulu" }).check();
+  await page.getByRole("button", { name: "Confirm" }).click();
+
+  await expect(editor.getByTestId("filter-summary")).toHaveText(
+    "Primary publisher: Test Publisher Zulu",
+  );
+  await expect(editor.getByText("2 games")).toBeVisible();
+
+  await editor.getByRole("button", { name: "Saved filters" }).click();
+  await page.getByRole("menuitem", { name: "Save as…" }).click();
+  await page.getByLabel("Name").fill("Zulu games");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.getByText("Zulu games")).toBeVisible();
+
+  await page.reload();
+  const reloadedEditor = await openFilterEditor(page);
+  await expect(reloadedEditor.getByTestId("filter-summary")).toHaveText(
+    "Primary publisher: Test Publisher Zulu",
+  );
+  await reloadedEditor
+    .getByRole("button", { name: "Edit Primary publisher: Test Publisher Zulu" })
+    .click();
+  await page.getByRole("checkbox", { name: "Test Publisher Alpha" }).check();
+  await page.getByRole("button", { name: "Confirm" }).click();
+
+  await expect(reloadedEditor.getByTestId("filter-summary")).toHaveText(
+    "Primary publisher: Test Publisher Zulu or Test Publisher Alpha",
+  );
+  await expect(reloadedEditor.getByText("3 games")).toBeVisible();
+});

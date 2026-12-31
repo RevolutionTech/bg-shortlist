@@ -86,14 +86,6 @@ const criterionNode = z.discriminatedUnion("criterion", [
     }),
   }),
   criterionOf({
-    criterion: z.literal("mechanic"),
-    match: z.object({ type: z.enum(["hasAnyOf", "hasAllOf"]), values: nonEmptyList(identifier) }),
-  }),
-  criterionOf({
-    criterion: z.literal("family"),
-    match: z.object({ type: z.enum(["hasAnyOf", "hasAllOf"]), values: nonEmptyList(identifier) }),
-  }),
-  criterionOf({
     criterion: z.literal("yearPublished"),
     match: z.discriminatedUnion("type", [
       z.object({ type: z.literal("equals"), year }),
@@ -101,6 +93,22 @@ const criterionNode = z.discriminatedUnion("criterion", [
       z.object({ type: z.literal("after"), year }),
       inclusiveRange("between", year),
     ]),
+  }),
+  criterionOf({
+    criterion: z.literal("primaryPublisher"),
+    match: z.object({ type: z.literal("isOneOf"), values: nonEmptyList(identifier) }),
+  }),
+  criterionOf({
+    criterion: z.literal("category"),
+    match: z.object({ type: z.enum(["hasAnyOf", "hasAllOf"]), values: nonEmptyList(identifier) }),
+  }),
+  criterionOf({
+    criterion: z.literal("mechanic"),
+    match: z.object({ type: z.enum(["hasAnyOf", "hasAllOf"]), values: nonEmptyList(identifier) }),
+  }),
+  criterionOf({
+    criterion: z.literal("family"),
+    match: z.object({ type: z.enum(["hasAnyOf", "hasAllOf"]), values: nonEmptyList(identifier) }),
   }),
   criterionOf({
     criterion: z.literal("playingTime"),

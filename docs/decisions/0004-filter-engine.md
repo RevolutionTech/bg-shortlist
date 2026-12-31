@@ -19,6 +19,7 @@ Decision 0002 says the server turns a filter into SQL. This record lists the rul
 - **Play count has optional subfilters:** a list of locations, a range of dates (inclusive, one end can be empty), and a number of players. Each subfilter narrows the plays that the count adds up, and they combine with AND. A play with no date or no player count does not pass a subfilter on that value. So "never played at 4 players" matches games with a count of 0 for those plays.
 - **Playing time** uses the known bound for both ends when one is missing.
 - **Player count polls:** the row for N players is the plain row, or else the "M+" row with the largest M below N. A poll has enough data at `settings.sufficient_votes` votes. Best means more best votes than recommended and than not recommended votes. Recommended means less than 15% not recommended votes. Each criterion says if games with too little data match.
+- **Primary publisher:** the first publisher that BGG lists. where-to-play makes this approximation. Null means unknown or none.
 - **Tags:** a game with no tags matches "has none", because the tags are not complete yet.
 - **Search sorts** put missing values last in both directions. Ties sort by name, then by BGG ID.
 

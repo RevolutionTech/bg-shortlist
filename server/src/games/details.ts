@@ -5,6 +5,9 @@ import type { Transaction } from "../db/roles";
 export type GameDetails = {
   bggId: number;
   description: string | null;
+  /** The name of the first publisher that BGG lists, or null when it is unknown or there is none. */
+  primaryPublisher: string | null;
+  categories: string[];
   mechanics: string[];
   /**
    * The rows of the player count poll with enough votes, in the order of the player count. The

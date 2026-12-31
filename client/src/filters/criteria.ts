@@ -10,9 +10,11 @@ export type CriterionInfo = {
 export const CRITERIA: CriterionInfo[] = [
   { name: "gameType", label: "Game type" },
   { name: "collectionStatus", label: "Collection status" },
+  { name: "yearPublished", label: "Year published" },
+  { name: "primaryPublisher", label: "Primary publisher" },
+  { name: "category", label: "Categories" },
   { name: "mechanic", label: "Mechanics" },
   { name: "family", label: "Families" },
-  { name: "yearPublished", label: "Year published" },
   { name: "playingTime", label: "Playing time" },
   { name: "inventoryLocation", label: "Inventory location" },
   { name: "playCount", label: "Play count" },

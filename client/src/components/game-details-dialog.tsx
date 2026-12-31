@@ -55,8 +55,8 @@ export function GameNameButton({
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3 border-b py-1.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-medium">{value}</dd>
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
     </div>
   );
 }
@@ -75,6 +75,11 @@ export function GameDetailsDialog({
   const description = descriptionText(data?.description ?? null);
   const pollText = (rating: "isBest" | "isRecommended") => {
     if (data) return playerCountsText(data.playerCounts.filter((entry) => entry[rating]));
+    return details.isError ? MISSING : "…";
+  };
+
+  const publisherText = () => {
+    if (data) return data.primaryPublisher ?? MISSING;
     return details.isError ? MISSING : "…";
   };
 
@@ -97,6 +102,7 @@ export function GameDetailsDialog({
           <Fact label="Weight" value={weightText(game)} />
           <Fact label="BGG rating" value={ratingText(game)} />
           <Fact label="BGG rank" value={rankText(game)} />
+          <Fact label="Primary publisher" value={publisherText()} />
         </dl>
 
         {details.isPending && <p className="text-muted-foreground">Loading details…</p>}
@@ -107,6 +113,12 @@ export function GameDetailsDialog({
               Retry
             </Button>
           </div>
+        )}
+        {data && data.categories.length > 0 && (
+          <section aria-label="Categories">
+            <h3 className="font-medium">Categories</h3>
+            <p className="text-muted-foreground">{data.categories.join(", ")}</p>
+          </section>
         )}
         {data && data.mechanics.length > 0 && (
           <section aria-label="Mechanics">

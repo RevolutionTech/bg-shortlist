@@ -5,6 +5,8 @@ import { createOrganizerClient, type OrganizerClient } from "./organizer-client"
 import { AZUL, CATAN, createTestContext, LONG_PAST_DATE, type TestContext } from "./test-context";
 
 const THREE_MECHANICS = 900301;
+const THREE_CATEGORIES = 900311;
+const NO_PUBLISHER = 900315;
 const PLAIN_AND_PLUS_ROW = 900606;
 const TOO_FEW_VOTES = 900602;
 
@@ -38,6 +40,8 @@ describe("GET /api/games/:bggId", () => {
     expect(await detailsOf(CATAN)).toEqual({
       bggId: CATAN,
       description: "Trade and build.",
+      primaryPublisher: null,
+      categories: [],
       mechanics: [],
       playerCounts: [],
     });
@@ -49,6 +53,20 @@ describe("GET /api/games/:bggId", () => {
       "Test Mechanic Dice",
       "Test Mechanic Workers",
     ]);
+  });
+
+  it("returns the categories by name, and the name of the publisher", async () => {
+    const details = await detailsOf(THREE_CATEGORIES);
+    expect(details.categories).toEqual([
+      "Test Category Animals",
+      "Test Category Cards",
+      "Test Category Dice",
+    ]);
+    expect(details.primaryPublisher).toBe("Test Publisher Zulu");
+  });
+
+  it("returns a null publisher for a game without one", async () => {
+    expect((await detailsOf(NO_PUBLISHER)).primaryPublisher).toBeNull();
   });
 
   it("rates each player count of the poll", async () => {
@@ -92,6 +110,17 @@ describe("GET /api/share/:shareToken/games/:bggId", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(await detailsOf(CATAN));
+  });
+
+  it("returns the categories and the publisher to a participant", async () => {
+    const { shareToken } = await context.seedShortlist({ games: [{ bggId: THREE_CATEGORIES }] });
+
+    const response = await context.request(`/api/share/${shareToken}/games/${THREE_CATEGORIES}`);
+
+    expect(await response.json()).toMatchObject({
+      primaryPublisher: "Test Publisher Zulu",
+      categories: ["Test Category Animals", "Test Category Cards", "Test Category Dice"],
+    });
   });
 
   it("answers 404 for a game that is not in the shortlist or that was removed", async () => {
