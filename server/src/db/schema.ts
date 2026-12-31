@@ -22,12 +22,13 @@ import { PARTICIPANT_COLORS } from "./palette";
 // bgg and where_to_play schemas, because other repositories own them.
 export const bgShortlist = pgSchema("bg_shortlist");
 
-const authenticatedRole = pgRole("authenticated").existing();
+// Not `authenticated`: every user of the shared Supabase project gets that role.
+const organizerRole = pgRole("bg_shortlist_organizer").existing();
 
-const allowAuthenticated = (tableName: string) =>
-  pgPolicy(`${tableName}_all_authenticated`, {
+const allowOrganizer = (tableName: string) =>
+  pgPolicy(`${tableName}_all_organizer`, {
     for: "all",
-    to: authenticatedRole,
+    to: organizerRole,
     using: sql`true`,
     withCheck: sql`true`,
   });
@@ -54,7 +55,7 @@ export const settings = bgShortlist
     (table) => [
       check("settings_single_row", sql`${table.id}`),
       check("settings_sufficient_votes_positive", sql`${table.sufficientVotes} >= 1`),
-      allowAuthenticated("settings"),
+      allowOrganizer("settings"),
     ],
   )
   .enableRLS();
@@ -79,7 +80,7 @@ export const savedFilters = bgShortlist
         "saved_filters_name_1_to_100",
         sql`char_length(btrim(${table.name})) between 1 and 100`,
       ),
-      allowAuthenticated("saved_filters"),
+      allowOrganizer("saved_filters"),
     ],
   )
   .enableRLS();
@@ -97,7 +98,7 @@ export const filterReferences = bgShortlist
     },
     (table) => [
       primaryKey({ columns: [table.filterId, table.referencedFilterId] }),
-      allowAuthenticated("filter_references"),
+      allowOrganizer("filter_references"),
     ],
   )
   .enableRLS();
@@ -135,7 +136,7 @@ export const shortlists = bgShortlist
         "shortlists_end_date_not_before_start_date",
         sql`${table.endDate} >= ${table.startDate}`,
       ),
-      allowAuthenticated("shortlists"),
+      allowOrganizer("shortlists"),
     ],
   )
   .enableRLS();
@@ -158,7 +159,7 @@ export const shortlistGames = bgShortlist
     },
     (table) => [
       primaryKey({ columns: [table.shortlistId, table.bggId] }),
-      allowAuthenticated("shortlist_games"),
+      allowOrganizer("shortlist_games"),
     ],
   )
   .enableRLS();
@@ -185,7 +186,7 @@ export const participants = bgShortlist
         sql`${table.name} = btrim(${table.name}) and char_length(${table.name}) between 1 and 40`,
       ),
       check("participants_color_in_palette", sql`${table.color} in (${colorList})`),
-      allowAuthenticated("participants"),
+      allowOrganizer("participants"),
     ],
   )
   .enableRLS();
@@ -204,7 +205,7 @@ export const votes = bgShortlist
     (table) => [
       primaryKey({ columns: [table.participantId, table.bggId] }),
       check("votes_vote_is_up_or_down", sql`${table.vote} in (-1, 1)`),
-      allowAuthenticated("votes"),
+      allowOrganizer("votes"),
     ],
   )
   .enableRLS();
