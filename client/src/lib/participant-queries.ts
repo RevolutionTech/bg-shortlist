@@ -8,9 +8,8 @@ import { type GameDetails, useApi } from "./queries";
 type Share = ReturnType<typeof useApi>["api"]["share"][":shareToken"];
 
 export type ShareView = InferResponseType<Share["$get"], 200>;
-export type OpenShareView = Extract<ShareView, { status: "open" | "past" }>;
-export type ShareGame = OpenShareView["games"][number];
-export type ShareParticipant = OpenShareView["participants"][number];
+export type ShareGame = ShareView["games"][number];
+export type ShareParticipant = ShareView["participants"][number];
 
 export const REFRESH_INTERVAL_MS = 30_000;
 
@@ -53,7 +52,6 @@ export function useSharedGameDetails(shareToken: string, bggId: number) {
 }
 
 function withParticipant(view: ShareView, me: ShareParticipant): ShareView {
-  if (view.status === "draft") return view;
   const others = view.participants.filter((participant) => participant.id !== me.id);
   return { ...view, me, participants: [...others, me] };
 }
@@ -108,7 +106,7 @@ export function useRenameParticipant(shareToken: string, deviceToken: string) {
 export type MyVote = 1 | -1 | null;
 
 function withMyVote(view: ShareView, bggId: number, vote: MyVote): ShareView {
-  if (view.status === "draft" || !view.me) return view;
+  if (!view.me) return view;
   const me = view.me;
   return {
     ...view,

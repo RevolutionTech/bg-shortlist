@@ -67,17 +67,13 @@ async function readFilter(filterId: string) {
   return organizer.readJson<SavedFilterBody>(await organizer.get(`/api/filters/${filterId}`));
 }
 
-async function seedShortlistUsing(
-  filterId: string,
-  seed: { name: string; status: "draft" | "open"; endDate: string },
-) {
+async function seedShortlistUsing(filterId: string, seed: { name: string; endDate: string }) {
   const [shortlist] = await context.db
     .insert(shortlists)
     .values({
       name: seed.name,
       startDate: "2000-01-01",
       endDate: seed.endDate,
-      status: seed.status,
       sourceFilterId: filterId,
       filterDefinition: {},
     })
@@ -570,31 +566,21 @@ describe("references", () => {
 });
 
 describe("usages and delete", () => {
-  it("lists the filters and the Draft and Open shortlists that use a filter", async () => {
+  it("lists the filters and the Open shortlists that use a filter", async () => {
     const used = await createFilter("Used");
     const user = await createFilter("User", filterOf(reference(used.id)));
-    const draftId = await seedShortlistUsing(used.id, {
-      name: "Draft night",
-      status: "draft",
-      endDate: FAR_FUTURE_DATE,
-    });
     const openId = await seedShortlistUsing(used.id, {
       name: "Open night",
-      status: "open",
       endDate: FAR_FUTURE_DATE,
     });
     await seedShortlistUsing(used.id, {
       name: "Past night",
-      status: "open",
       endDate: LONG_PAST_DATE,
     });
 
     expect(await readUsages(used.id)).toEqual({
       filters: [{ id: user.id, name: "User" }],
-      shortlists: [
-        { id: draftId, name: "Draft night", phase: "draft" },
-        { id: openId, name: "Open night", phase: "open" },
-      ],
+      shortlists: [{ id: openId, name: "Open night", phase: "open" }],
     });
   });
 
@@ -635,11 +621,10 @@ describe("usages and delete", () => {
     expect((await organizer.get(`/api/filters/${used.id}`)).status).toBe(200);
   });
 
-  it("refuses to delete a filter that a Draft shortlist uses", async () => {
+  it("refuses to delete a filter that an Open shortlist uses", async () => {
     const used = await createFilter("Used");
     const shortlistId = await seedShortlistUsing(used.id, {
-      name: "Draft night",
-      status: "draft",
+      name: "Open night",
       endDate: FAR_FUTURE_DATE,
     });
 
@@ -650,22 +635,9 @@ describe("usages and delete", () => {
       error: "filter_in_use",
       usages: {
         filters: [],
-        shortlists: [{ id: shortlistId, name: "Draft night", phase: "draft" }],
+        shortlists: [{ id: shortlistId, name: "Open night", phase: "open" }],
       },
     });
-  });
-
-  it("refuses to delete a filter that an Open shortlist uses", async () => {
-    const used = await createFilter("Used");
-    await seedShortlistUsing(used.id, {
-      name: "Open night",
-      status: "open",
-      endDate: FAR_FUTURE_DATE,
-    });
-
-    const response = await organizer.delete(`/api/filters/${used.id}`);
-
-    expect(response.status).toBe(409);
     expect((await organizer.get(`/api/filters/${used.id}`)).status).toBe(200);
   });
 
@@ -673,7 +645,6 @@ describe("usages and delete", () => {
     const used = await createFilter("Used");
     const pastId = await seedShortlistUsing(used.id, {
       name: "Past night",
-      status: "open",
       endDate: LONG_PAST_DATE,
     });
 

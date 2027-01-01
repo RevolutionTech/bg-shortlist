@@ -3,7 +3,7 @@ import type { Transaction } from "../db/roles";
 import { type FilterDefinition, filterDefinitionSchema } from "../filters/definition";
 import { notFound, shortlistPast } from "./errors";
 
-export type Phase = "draft" | "open" | "past";
+export type Phase = "open" | "past";
 
 export type ShortlistRecord = {
   id: string;
@@ -40,7 +40,7 @@ export async function findShortlist(
     filter_definition: unknown;
   }>(sql`
     select s.id, s.share_token, s.name, s.start_date::text, s.end_date::text, s.location, s.note,
-      bg_shortlist.shortlist_phase(s.status, s.end_date) as phase,
+      bg_shortlist.shortlist_phase(s.end_date) as phase,
       s.source_filter_id, s.filter_definition
     from bg_shortlist.shortlists s
     where s.id = ${id}::uuid

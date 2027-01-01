@@ -61,8 +61,6 @@ export function ShareDialog({
           <DialogTitle>Share</DialogTitle>
           <DialogDescription>
             {phase === "open" && "Send this link, or show the QR code. People join with a name."}
-            {phase === "draft" &&
-              "People who open this link see “Not open yet” until you open the shortlist."}
             {phase === "past" &&
               "People who open this link can see the shortlist. They cannot change it."}
           </DialogDescription>

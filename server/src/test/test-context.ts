@@ -17,8 +17,7 @@ export const LONG_PAST_DATE = "2000-01-02";
 export type SeedGame = { bggId: number; isActive?: boolean };
 
 export type SeedShortlist = {
-  status?: "draft" | "open";
-  /** A shortlist is Past when it is Open and its end date has gone by. */
+  /** A shortlist is Past when its end date has gone by. */
   endDate?: string;
   games?: SeedGame[];
 };
@@ -68,7 +67,6 @@ export async function createTestContext(options: { databaseUrl?: string } = {}) 
         name: "Friday game night",
         startDate: "2000-01-01",
         endDate: seed.endDate ?? FAR_FUTURE_DATE,
-        status: seed.status ?? "open",
         filterDefinition: {},
       })
       .returning();
@@ -137,10 +135,8 @@ export async function createTestContext(options: { databaseUrl?: string } = {}) 
 
 export type TestContext = Awaited<ReturnType<typeof createTestContext>>;
 
-export type VisibleShortlist = Extract<ShortlistView, { status: "open" | "past" }>;
-
-export async function readVisibleShortlist(response: Response) {
-  return (await response.json()) as VisibleShortlist;
+export async function readShortlist(response: Response) {
+  return (await response.json()) as ShortlistView;
 }
 
 export async function readParticipant(response: Response) {

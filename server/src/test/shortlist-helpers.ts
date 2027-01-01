@@ -104,11 +104,6 @@ export function shortlistHelpers(context: TestContext, organizer: OrganizerClien
     return organizer.readJson<{ id: string }>(response);
   }
 
-  async function open(shortlistId: string) {
-    const response = await organizer.post(`/api/shortlists/${shortlistId}/open`);
-    if (response.status !== 204) throw new Error(`Open answered ${response.status}`);
-  }
-
   /** A participant joins through the public routes and gives a thumbs up to the games. */
   async function joinAndMark(shareToken: string, name: string, bggIds: number[]) {
     const deviceToken = newDeviceToken();
@@ -161,14 +156,13 @@ export function shortlistHelpers(context: TestContext, organizer: OrganizerClien
 
   async function makePast(shortlistId: string) {
     await context.db.execute(
-      sql`update bg_shortlist.shortlists set status = 'open', end_date = '2000-01-02', start_date = '2000-01-01' where id = ${shortlistId}::uuid`,
+      sql`update bg_shortlist.shortlists set end_date = '2000-01-02', start_date = '2000-01-01' where id = ${shortlistId}::uuid`,
     );
   }
 
   return {
     create,
     createSavedFilter,
-    open,
     joinAndMark,
     joinAndVote,
     readDetail,
@@ -186,7 +180,7 @@ export type DetailBody = {
   endDate: string;
   location: string | null;
   note: string | null;
-  phase: "draft" | "open" | "past";
+  phase: "open" | "past";
   sourceFilter: { id: string; name: string } | null;
   games: {
     bggId: number;

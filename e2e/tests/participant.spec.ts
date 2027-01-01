@@ -4,7 +4,6 @@ import {
   createShortlistViaApi,
   joinViaApi,
   makePastViaApi,
-  openShortlistViaApi,
   organizerApi,
   resetOrganizerData,
   yearFilter,
@@ -38,7 +37,6 @@ async function createOpenShortlist(
   for (const bggId of options.bggIds ?? [CATAN, AZUL]) {
     await addGameViaApi(organizer, shortlist.id, bggId);
   }
-  await openShortlistViaApi(organizer, shortlist.id);
   return { ...shortlist, organizer };
 }
 
@@ -153,7 +151,6 @@ test("two people vote and the order follows the score, then fewer thumbs down", 
     filter: yearFilter(2020),
   });
   for (const bggId of [CATAN, AZUL]) await addGameViaApi(organizer, shortlist.id, bggId);
-  await openShortlistViaApi(organizer, shortlist.id);
   // Azul: 2 up, 1 down (score 1). Catan: 1 up (score 1). "Year 2020": 1 down (score -1).
   await joinViaApi(request, shortlist.shareToken, "Bo", [CATAN, AZUL]);
   await joinViaApi(request, shortlist.shareToken, "Cy", [AZUL]);
@@ -187,19 +184,6 @@ test("keeps the order after a vote and sorts again when the sort changes", async
 
   await page.getByLabel("Sort by").selectOption("votes");
   await expect.poll(names).toEqual(["Catan", "Azul", "Year 2020"]);
-});
-
-test("shows 'Not open yet' for a draft", async ({ page, request }) => {
-  const organizer = await organizerApi(request);
-  const shortlist = await createShortlistViaApi(organizer, "E2E draft", {
-    filter: yearFilter(2020),
-  });
-
-  await page.goto(`/s/${shortlist.shareToken}`);
-
-  await expect(page.getByRole("heading", { name: "E2E draft" })).toBeVisible();
-  await expect(page.getByText("Not open yet")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Your name" })).toHaveCount(0);
 });
 
 test("shows the results of a past shortlist and no way to change them", async ({

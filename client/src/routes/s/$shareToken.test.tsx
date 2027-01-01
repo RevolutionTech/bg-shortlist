@@ -309,19 +309,7 @@ describe("changing the name", () => {
   });
 });
 
-describe("other phases and errors", () => {
-  it("shows the name and 'Not open yet' for a draft, and no games", async () => {
-    startFakeServer({
-      shares: { abc: { status: "draft", name: "Friday game night" } },
-    });
-    renderApp("/s/abc", visitor());
-
-    expect(await screen.findByRole("heading", { name: "Friday game night" })).toBeInTheDocument();
-    expect(screen.getByText("Not open yet")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Games" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "Your name" })).not.toBeInTheDocument();
-  });
-
+describe("past shortlists and errors", () => {
   it("shows every result of a past shortlist, with disabled buttons and no name form", async () => {
     const fake = startFakeServer({
       shares: {

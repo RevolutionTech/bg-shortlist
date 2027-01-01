@@ -27,7 +27,7 @@ export type SavedFilter = SavedFilterSummary & { definition: FilterDefinition };
 
 export type FilterUsages = {
   filters: { id: string; name: string }[];
-  shortlists: { id: string; name: string; phase: "draft" | "open" }[];
+  shortlists: { id: string; name: string; phase: "open" }[];
 };
 
 const summaryColumns = {
@@ -216,12 +216,12 @@ export async function findUsages(transaction: Transaction, id: string): Promise<
   const shortlists = await transaction.execute<{
     id: string;
     name: string;
-    phase: "draft" | "open";
+    phase: "open";
   }>(sql`
     select s.id, s.name, phase
     from bg_shortlist.shortlists s,
-      lateral (select bg_shortlist.shortlist_phase(s.status, s.end_date) as phase) p
-    where s.source_filter_id = ${id}::uuid and phase in ('draft', 'open')
+      lateral (select bg_shortlist.shortlist_phase(s.end_date) as phase) p
+    where s.source_filter_id = ${id}::uuid and phase = 'open'
     order by s.name, s.id
   `);
   return { filters, shortlists: [...shortlists] };

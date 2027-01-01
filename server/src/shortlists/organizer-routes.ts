@@ -16,7 +16,6 @@ import {
   deleteShortlist,
   getShortlistDetail,
   listShortlists,
-  openShortlist,
   removeGame,
   removeGamesWithoutThumbsUp,
   updateShortlistDetails,
@@ -143,17 +142,6 @@ export function createShortlistRoutes({ db, verifyAccessToken }: ShortlistRoutes
         await asOrganizer(db, c.get("organizerClaims"), (tx) =>
           updateShortlistDetails(tx, id, changes),
         );
-        return c.body(null, 204);
-      } catch (error) {
-        const refusal = refusalOf(error);
-        if (refusal) return c.json(refusal.body, refusal.status);
-        throw error;
-      }
-    })
-    .post("/:id/open", paramValidator(idParamSchema), async (c) => {
-      const { id } = c.req.valid("param");
-      try {
-        await asOrganizer(db, c.get("organizerClaims"), (tx) => openShortlist(tx, id));
         return c.body(null, 204);
       } catch (error) {
         const refusal = refusalOf(error);

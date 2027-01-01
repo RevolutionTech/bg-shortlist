@@ -18,7 +18,7 @@ describe("the shortlists page", () => {
     expect(router.state.location.pathname).toBe("/sign-in");
   });
 
-  it("groups the shortlists as Open, Draft and Past, with dates, place and counts", async () => {
+  it("groups the shortlists as Open and Past, with dates, place and counts", async () => {
     const games = [makeShortlistGame(makeGame(1, "Catan")), makeShortlistGame(makeGame(2, "Azul"))];
     startFakeServer({
       shortlists: [
@@ -27,7 +27,6 @@ describe("the shortlists page", () => {
           startDate: "2000-01-01",
           endDate: "2000-01-01",
         }),
-        makeShortlist("b", "Next draft", { phase: "draft", games }),
         makeShortlist("c", "Friday night", {
           phase: "open",
           location: "The cafe",
@@ -43,18 +42,15 @@ describe("the shortlists page", () => {
     expect(within(open).getByText(/The cafe/)).toBeInTheDocument();
     expect(within(open).getByText("2 games · 1 person")).toBeInTheDocument();
     expect(
-      within(screen.getByRole("region", { name: "Draft" })).getByText("Next draft"),
-    ).toBeInTheDocument();
-    expect(
       within(screen.getByRole("region", { name: "Past" })).getByText("Old night"),
     ).toBeInTheDocument();
   });
 
   it("opens a shortlist from its card", async () => {
-    startFakeServer({ shortlists: [makeShortlist("b", "Next draft")] });
+    startFakeServer({ shortlists: [makeShortlist("b", "Next night")] });
     const router = renderApp("/shortlists", signedIn());
 
-    await userEvent.click(await screen.findByRole("link", { name: /Next draft/ }));
+    await userEvent.click(await screen.findByRole("link", { name: /Next night/ }));
 
     expect(router.state.location.pathname).toBe("/shortlists/b");
   });
@@ -68,14 +64,14 @@ describe("the shortlists page", () => {
   });
 
   it("shows an error with a Retry button", async () => {
-    const server = startFakeServer({ shortlists: [makeShortlist("b", "Next draft")] });
+    const server = startFakeServer({ shortlists: [makeShortlist("b", "Next night")] });
     server.failNext("GET", /\/api\/shortlists$/, 500, { error: "boom" });
     renderApp("/shortlists", signedIn());
 
     expect(await screen.findByText("Could not load the shortlists.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(await screen.findByText("Next draft")).toBeInTheDocument();
+    expect(await screen.findByText("Next night")).toBeInTheDocument();
   });
 
   it("links to the games page and the shortlists page from the header", async () => {

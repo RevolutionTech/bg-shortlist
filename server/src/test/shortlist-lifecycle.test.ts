@@ -2,7 +2,6 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asOrganizer } from "../db/roles";
 import { participants, savedFilters, shortlistGames, shortlists, votes } from "../db/schema";
-import { CHECK_VIOLATION, postgresErrorCodeOf } from "./postgres-error";
 import {
   CARCASSONNE,
   CATAN,
@@ -25,68 +24,10 @@ beforeEach(async () => {
   await context.clearShortlistData();
 });
 
-async function readStatus(shortlistId: string) {
-  const [row] = await context.db
-    .select({ status: shortlists.status })
-    .from(shortlists)
-    .where(eq(shortlists.id, shortlistId));
-  return row?.status;
-}
-
-describe("shortlist status", () => {
-  it("refuses to take an Open shortlist back to Draft", async () => {
-    const shortlist = await context.seedShortlist({ status: "open" });
-
-    const code = await postgresErrorCodeOf(() =>
-      asOrganizer(context.db, ORGANIZER_CLAIMS, (tx) =>
-        tx.execute(
-          sql`update bg_shortlist.shortlists set status = 'draft' where id = ${shortlist.id}`,
-        ),
-      ),
-    );
-
-    expect(code).toBe(CHECK_VIOLATION);
-    expect(await readStatus(shortlist.id)).toBe("open");
-  });
-
-  it("refuses to take a Past shortlist back to Draft", async () => {
-    const shortlist = await context.seedShortlist({ status: "open", endDate: LONG_PAST_DATE });
-
-    const code = await postgresErrorCodeOf(() =>
-      context.db.update(shortlists).set({ status: "draft" }).where(eq(shortlists.id, shortlist.id)),
-    );
-
-    expect(code).toBe(CHECK_VIOLATION);
-  });
-
-  it("lets a Draft shortlist open", async () => {
-    const shortlist = await context.seedShortlist({ status: "draft" });
-
-    await context.db
-      .update(shortlists)
-      .set({ status: "open" })
-      .where(eq(shortlists.id, shortlist.id));
-
-    expect(await readStatus(shortlist.id)).toBe("open");
-  });
-
-  it("lets an Open shortlist keep its status while other columns change", async () => {
-    const shortlist = await context.seedShortlist({ status: "open" });
-
-    await context.db
-      .update(shortlists)
-      .set({ name: "Renamed", status: "open" })
-      .where(eq(shortlists.id, shortlist.id));
-
-    expect(await readStatus(shortlist.id)).toBe("open");
-  });
-});
-
 describe("deleting a shortlist", () => {
   const states = [
-    { label: "Draft", seed: { status: "draft" as const } },
-    { label: "Open", seed: { status: "open" as const } },
-    { label: "Past", seed: { status: "open" as const, endDate: LONG_PAST_DATE } },
+    { label: "Open", seed: {} },
+    { label: "Past", seed: { endDate: LONG_PAST_DATE } },
   ];
 
   for (const { label, seed } of states) {

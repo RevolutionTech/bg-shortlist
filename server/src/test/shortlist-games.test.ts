@@ -70,7 +70,6 @@ describe("adding a game by hand", () => {
 
   it("works on an Open shortlist", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
 
     const response = await organizer.post(`/api/shortlists/${created.id}/games`, { bggId: DELTA });
 
@@ -202,7 +201,6 @@ describe("POST /api/shortlists/:id/games/remove-without-thumbs-up", () => {
 
   it("removes the games with no thumbs up, also a game with only a thumbs down", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: 1, [BRAVO]: -1 });
 
     const response = await removeUnliked(created.id);
@@ -216,8 +214,6 @@ describe("POST /api/shortlists/:id/games/remove-without-thumbs-up", () => {
   it("does not count the votes of another shortlist", async () => {
     const created = await createSmallShortlist();
     const other = await createSmallShortlist();
-    await helpers.open(created.id);
-    await helpers.open(other.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
     await helpers.joinAndMark(other.shareToken, "Sam", [BRAVO]);
 
@@ -229,7 +225,6 @@ describe("POST /api/shortlists/:id/games/remove-without-thumbs-up", () => {
 
   it("keeps the games out of the next update from the filter", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
     await removeUnliked(created.id);
 
@@ -252,7 +247,6 @@ describe("POST /api/shortlists/:id/games/remove-without-thumbs-up", () => {
 describe("votes and voters", () => {
   it("shows the number of votes and the name and color of each voter", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA, BRAVO]);
     await helpers.joinAndMark(created.shareToken, "Robin", [ALPHA]);
 
@@ -275,7 +269,6 @@ describe("votes and voters", () => {
 
   it("shows the names and the number of thumbs down to the organizer", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: 1, [BRAVO]: -1 });
     await helpers.joinAndVote(created.shareToken, "Robin", { [BRAVO]: -1 });
 
@@ -295,7 +288,6 @@ describe("votes and voters", () => {
 
   it("hides the marks of a game that left the list, and shows them when it returns", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA, BRAVO]);
     await organizer.delete(`/api/shortlists/${created.id}/games/${BRAVO}`);
 
@@ -315,7 +307,6 @@ describe("votes and voters", () => {
 describe("who has responded", () => {
   it("separates participants with a mark from participants with none", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
     await helpers.joinAndMark(created.shareToken, "Robin", []);
 
@@ -329,7 +320,6 @@ describe("who has responded", () => {
 
   it("counts a participant who gave only thumbs down", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: -1 });
 
     const detail = await helpers.readDetail(created.id);
@@ -339,7 +329,6 @@ describe("who has responded", () => {
 
   it("does not count a mark on a game that left the list", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
     await organizer.delete(`/api/shortlists/${created.id}/games/${ALPHA}`);
 
@@ -350,7 +339,6 @@ describe("who has responded", () => {
 
   it("counts a participant again when the game returns", async () => {
     const created = await createSmallShortlist();
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
     await organizer.delete(`/api/shortlists/${created.id}/games/${ALPHA}`);
     await organizer.post(`/api/shortlists/${created.id}/games`, { bggId: ALPHA });

@@ -1,10 +1,5 @@
 import type { FilterDefinition } from "@bg-shortlist/server/filters/definition";
-import type {
-  OpenShareView,
-  ShareGame,
-  ShareParticipant,
-  ShareView,
-} from "@/lib/participant-queries";
+import type { ShareGame, ShareParticipant, ShareView } from "@/lib/participant-queries";
 import type {
   FilterOptions,
   FilterUsages,
@@ -98,7 +93,7 @@ export function makeShortlist(
     endDate: "2999-05-02",
     location: null,
     note: null,
-    phase: "draft",
+    phase: "open",
     sourceFilter: null,
     games: [],
     participants: [],
@@ -135,7 +130,7 @@ export function makeShareGame(
   };
 }
 
-export function makeShareView(changes: Partial<OpenShareView> = {}): OpenShareView {
+export function makeShareView(changes: Partial<ShareView> = {}): ShareView {
   return {
     status: "open",
     name: "Friday game night",
@@ -233,11 +228,6 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     if (!view) return Response.json({ error: "Shortlist not found." }, { status: 404 });
     const deviceToken = request.headers.get("x-device-token") ?? "";
     const body = (request.json ?? {}) as Record<string, unknown>;
-    if (view.status === "draft") {
-      return method === "GET"
-        ? Response.json(view)
-        : Response.json({ error: "Shortlist not found." }, { status: 404 });
-    }
     const myId = participantIdOfDevice.get(`${match[1]}:${deviceToken}`);
     const me = view.participants.find((person) => person.id === myId) ?? null;
 
@@ -369,7 +359,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
       );
     }
     const match = pathname.match(
-      /^\/api\/shortlists\/([^/]+)(?:\/(open|games\/remove-without-thumbs-up|games|update))?(?:\/(\d+))?$/,
+      /^\/api\/shortlists\/([^/]+)(?:\/(games\/remove-without-thumbs-up|games|update))?(?:\/(\d+))?$/,
     );
     const shortlist = shortlists.find((entry) => entry.id === match?.[1]);
     if (!match || !shortlist) return Response.json({ error: "not_found" }, { status: 404 });
@@ -386,10 +376,6 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     }
     if (!part && method === "DELETE") {
       shortlists.splice(shortlists.indexOf(shortlist), 1);
-      return new Response(null, { status: 204 });
-    }
-    if (part === "open") {
-      shortlist.phase = "open";
       return new Response(null, { status: 204 });
     }
     if (part === "games/remove-without-thumbs-up") {
@@ -560,7 +546,7 @@ export function startFakeServer(settings: FakeServerOptions = {}) {
     savedFilters,
     shortlists,
     /** Changes a shortlist for the next requests, like the organizer or another person did. */
-    changeShare(shareToken: string, changes: Partial<OpenShareView>) {
+    changeShare(shareToken: string, changes: Partial<ShareView>) {
       const view = shares.get(shareToken);
       if (view) Object.assign(view, changes);
     },

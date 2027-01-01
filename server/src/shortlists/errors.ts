@@ -4,7 +4,6 @@ export type ShortlistErrorBody =
   | { error: "not_found" }
   | { error: "game_not_found" }
   | { error: "shortlist_past" }
-  | { error: "already_open" }
   | { error: "already_in_shortlist" }
   | { error: "end_before_start" }
   | { error: "too_many_games"; count: number; limit: number };
@@ -22,7 +21,6 @@ export class ShortlistRefusal extends Error {
 export const notFound = () => new ShortlistRefusal({ error: "not_found" }, 404);
 export const gameNotFound = () => new ShortlistRefusal({ error: "game_not_found" }, 404);
 export const shortlistPast = () => new ShortlistRefusal({ error: "shortlist_past" }, 409);
-export const alreadyOpen = () => new ShortlistRefusal({ error: "already_open" }, 409);
 export const alreadyInShortlist = () =>
   new ShortlistRefusal({ error: "already_in_shortlist" }, 409);
 export const endBeforeStart = () => new ShortlistRefusal({ error: "end_before_start" }, 400);

@@ -245,7 +245,6 @@ describe("checking for an update", () => {
 
   it("checks an Open shortlist too", async () => {
     const { saved, created } = await createFromSavedFilter();
-    await helpers.open(created.id);
 
     await organizer.patch(`/api/filters/${saved.id}`, { definition: publishedIn(OTHER_YEAR) });
 
@@ -339,7 +338,6 @@ describe("applying an update", () => {
 
   it("shows the old marks again when a game that an update removed comes back", async () => {
     const { saved, created } = await createFromSavedFilter();
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [BRAVO]);
     await organizer.patch(`/api/filters/${saved.id}`, { definition: publishedIn(OTHER_YEAR) });
     await organizer.post(`/api/shortlists/${created.id}/update`);
@@ -355,7 +353,6 @@ describe("applying an update", () => {
 
   it("keeps the marks of a game that an update removed, hidden", async () => {
     const { saved, created } = await createFromSavedFilter();
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
     await organizer.patch(`/api/filters/${saved.id}`, { definition: publishedIn(OTHER_YEAR) });
 
@@ -401,7 +398,6 @@ describe("applying an update", () => {
 
   it("works on an Open shortlist", async () => {
     const { saved, created } = await createFromSavedFilter();
-    await helpers.open(created.id);
     await organizer.patch(`/api/filters/${saved.id}`, { definition: publishedIn(OTHER_YEAR) });
 
     const response = await organizer.post(`/api/shortlists/${created.id}/update`);

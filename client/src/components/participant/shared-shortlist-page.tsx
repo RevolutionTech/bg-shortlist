@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-error";
 import {
   type MyVote,
-  type OpenShareView,
   type ShareGame,
+  type ShareView,
   useJoinShortlist,
   useRenameParticipant,
   useSetVote,
@@ -103,18 +103,10 @@ export function SharedShortlistPage({
       </PageFrame>
     );
   }
-  if (data.status === "draft") {
-    return (
-      <PageFrame>
-        <h1 className="text-xl font-semibold break-words">{data.name}</h1>
-        <p className="rounded-lg bg-muted p-2 text-sm">Not open yet</p>
-      </PageFrame>
-    );
-  }
 
   return (
     <PageFrame>
-      <OpenOrPastShortlist
+      <LoadedShortlist
         shareToken={shareToken}
         view={data}
         search={search}
@@ -149,7 +141,7 @@ export function SharedShortlistPage({
   );
 }
 
-function OpenOrPastShortlist({
+function LoadedShortlist({
   shareToken,
   view,
   search,
@@ -159,7 +151,7 @@ function OpenOrPastShortlist({
   onVote,
 }: {
   shareToken: string;
-  view: OpenShareView;
+  view: ShareView;
   search: ShareSearchParams;
   onSearchChange: (search: ShareSearchParams) => void;
   identity: React.ReactNode;

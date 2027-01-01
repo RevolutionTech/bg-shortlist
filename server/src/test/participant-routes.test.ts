@@ -11,7 +11,7 @@ import {
   LONG_PAST_DATE,
   newDeviceToken,
   readParticipant,
-  readVisibleShortlist,
+  readShortlist,
   type TestContext,
 } from "./test-context";
 
@@ -38,20 +38,13 @@ describe("GET /api/share/:shareToken", () => {
     expect(response.status).toBe(404);
   });
 
-  it("returns only the status and name of a Draft shortlist", async () => {
-    const shortlist = await context.seedShortlist({ status: "draft" });
-    const response = await context.request(`/api/share/${shortlist.shareToken}`);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "draft", name: "Friday game night" });
-  });
-
   it("returns the shortlist, its active games with game details, and no participants yet", async () => {
     const shortlist = await context.seedShortlist({
       games: [{ bggId: CATAN }, { bggId: AZUL, isActive: false }],
     });
     const response = await context.request(`/api/share/${shortlist.shareToken}`);
     expect(response.status).toBe(200);
-    const view = await readVisibleShortlist(response);
+    const view = await readShortlist(response);
     expect(view).toMatchObject({
       status: "open",
       name: "Friday game night",
@@ -91,9 +84,7 @@ describe("GET /api/share/:shareToken", () => {
     // Fixture game 900501: rated 9 by the organizer, added on 2020-01-01, played 2 + 1 times.
     const shortlist = await context.seedShortlist({ games: [{ bggId: 900501 }] });
 
-    const view = await readVisibleShortlist(
-      await context.request(`/api/share/${shortlist.shareToken}`),
-    );
+    const view = await readShortlist(await context.request(`/api/share/${shortlist.shareToken}`));
 
     expect(view.games[0]).toMatchObject({
       bgg_id: 900501,
@@ -139,10 +130,10 @@ describe("GET /api/share/:shareToken", () => {
       body: { name: "Sam" },
     });
 
-    const mine = await readVisibleShortlist(
+    const mine = await readShortlist(
       await context.request(`/api/share/${shortlist.shareToken}`, { deviceToken }),
     );
-    const theirs = await readVisibleShortlist(
+    const theirs = await readShortlist(
       await context.request(`/api/share/${shortlist.shareToken}`, {
         deviceToken: newDeviceToken(),
       }),
@@ -165,9 +156,7 @@ describe("GET /api/share/:shareToken", () => {
       [CATAN, 1, 0],
     ].sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
     const readCounts = async () => {
-      const view = await readVisibleShortlist(
-        await context.request(`/api/share/${shortlist.shareToken}`),
-      );
+      const view = await readShortlist(await context.request(`/api/share/${shortlist.shareToken}`));
       return view.games
         .map((game) => [game.bgg_id, game.up_count, game.down_count])
         .sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0));
@@ -201,7 +190,7 @@ describe("GET /api/share/:shareToken", () => {
     await context.seedVote(kim.id, CATAN, -1);
     await context.seedVote(robin.id, AZUL, -1);
 
-    const view = await readVisibleShortlist(
+    const view = await readShortlist(
       await context.request(`/api/share/${shortlist.shareToken}`, {
         deviceToken: robin.deviceToken,
       }),
@@ -260,17 +249,6 @@ describe("POST /api/share/:shareToken/participant", () => {
   it("answers 404 and creates nobody for an unknown share token", async () => {
     await context.seedShortlist();
     const response = await context.request("/api/share/doesnotexist/participant", {
-      method: "POST",
-      deviceToken: newDeviceToken(),
-      body: { name: "Sam" },
-    });
-    expect(response.status).toBe(404);
-    expect(await countRows(participants)).toBe(0);
-  });
-
-  it("refuses a join on a Draft shortlist", async () => {
-    const shortlist = await context.seedShortlist({ status: "draft" });
-    const response = await context.request(`/api/share/${shortlist.shareToken}/participant`, {
       method: "POST",
       deviceToken: newDeviceToken(),
       body: { name: "Sam" },
@@ -522,17 +500,6 @@ describe("PUT /api/share/:shareToken/games/:bggId/vote", () => {
     expect(switched.status).toBe(404);
     expect(cleared.status).toBe(404);
     expect(await readVoteValues()).toEqual([[CATAN, 1]]);
-  });
-
-  it("refuses a vote on a Draft shortlist", async () => {
-    const shortlist = await context.seedShortlist({ status: "draft" });
-    const deviceToken = newDeviceToken();
-    await context.seedParticipant(shortlist.id, { name: "Sam", color: "red", deviceToken });
-
-    const response = await putVote(shortlist.shareToken, CATAN, deviceToken, 1);
-
-    expect(response.status).toBe(404);
-    expect(await countRows(votes)).toBe(0);
   });
 
   it("refuses a vote on an inactive game", async () => {

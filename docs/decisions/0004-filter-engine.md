@@ -13,7 +13,7 @@ Decision 0002 says the server turns a filter into SQL. This record lists the rul
 - **Missing values never match.** NOT of such a criterion does match.
 - **An empty group has no effect**, also with NOT. A group whose children all have no effect also has no effect. No filter, or a filter with no effect, matches all games.
 - **Saved filter references expand at request time.** A change to a referenced filter changes the result at once. Saving a filter checks that every reference exists and that there is no cycle. Saves take a lock, so two saves cannot close a cycle together. Expanding checks for cycles again.
-- **A saved filter cannot be deleted** while another filter or a Draft or Open shortlist uses it. A Past shortlist keeps its own copy and does not block a delete.
+- **A saved filter cannot be deleted** while another filter or an Open shortlist uses it. A Past shortlist keeps its own copy and does not block a delete.
 - **Collection, plays and tags are the data of one BGG account**, `bg_shortlist.settings.bgg_username`. A game can have several copies in the collection. Statuses and locations are the union of all copies.
 - **A game with no plays has a play count of 0.**
 - **Play count has optional subfilters:** a list of locations, a range of dates (inclusive, one end can be empty), and a number of players. Each subfilter narrows the plays that the count adds up, and they combine with AND. A play with no date or no player count does not pass a subfilter on that value. So "never played at 4 players" matches games with a count of 0 for those plays.

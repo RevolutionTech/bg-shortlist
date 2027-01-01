@@ -172,13 +172,11 @@ describe("the details of a shortlist", () => {
     expect(within(notResponded).queryByText("Sam")).not.toBeInTheDocument();
   });
 
-  it("says that a Draft has no responses yet", async () => {
-    startFakeServer({ shortlists: [openShortlist({ phase: "draft", participants: [] })] });
+  it("says when no one has joined yet", async () => {
+    startFakeServer({ shortlists: [openShortlist({ participants: [] })] });
     renderApp("/shortlists/s1", signedIn());
 
-    expect(
-      await screen.findByText("People can join after you open the shortlist."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No one has joined yet.")).toBeInTheDocument();
   });
 
   it("says when the shortlist does not exist", async () => {
@@ -261,7 +259,6 @@ describe("removing the games with no thumbs up", () => {
       "no game has a thumbs up",
       { games: [makeShortlistGame(azul), makeShortlistGame(catan, { downVoters: [alex] })] },
     ],
-    ["the shortlist is a draft", { phase: "draft" as const }],
     ["the shortlist is over", { phase: "past" as const }],
   ])("is not offered when %s", async (_case, changes) => {
     startFakeServer({ shortlists: [openShortlist(changes)] });
@@ -398,30 +395,7 @@ describe("editing the details", () => {
   });
 });
 
-describe("opening, sharing and deleting", () => {
-  it("opens a Draft after the organizer confirms", async () => {
-    const server = startFakeServer({ shortlists: [openShortlist({ phase: "draft" })] });
-    renderApp("/shortlists/s1", signedIn());
-    await screen.findByText("Catan");
-    expect(screen.getByText(/This is a draft/)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(server.requestsTo("POST", "/api/shortlists/s1/open")).toHaveLength(0);
-    await userEvent.click(await screen.findByRole("button", { name: "Open shortlist" }));
-
-    await waitFor(() => expect(screen.queryByText(/This is a draft/)).not.toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Open" })).not.toBeInTheDocument();
-    expect(server.requestsTo("POST", "/api/shortlists/s1/open")).toHaveLength(1);
-  });
-
-  it("has no Open button for a shortlist that is open already", async () => {
-    startFakeServer({ shortlists: [openShortlist()] });
-    renderApp("/shortlists/s1", signedIn());
-    await screen.findByText("Catan");
-
-    expect(screen.queryByRole("button", { name: "Open" })).not.toBeInTheDocument();
-  });
-
+describe("sharing and deleting", () => {
   it("shows the share link and the QR code of an Open shortlist, and copies the link", async () => {
     startFakeServer({ shortlists: [openShortlist()] });
     renderApp("/shortlists/s1", signedIn());
@@ -440,19 +414,6 @@ describe("opening, sharing and deleting", () => {
     ).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith(link);
     expect(await within(dialog).findByText("Link copied.")).toBeInTheDocument();
-  });
-
-  it("tells that a Draft is not open yet, and shows no QR code", async () => {
-    startFakeServer({ shortlists: [openShortlist({ phase: "draft" })] });
-    renderApp("/shortlists/s1", signedIn());
-    await screen.findByText("Catan");
-
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
-    const dialog = await screen.findByRole("dialog", { name: "Share" });
-
-    expect(within(dialog).getByText(/Not open yet/)).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Share link")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("deletes the shortlist after the organizer confirms, and goes back to the list", async () => {
@@ -477,7 +438,6 @@ describe("a Past shortlist", () => {
     renderApp("/shortlists/s1", signedIn());
     await screen.findByText("Catan");
 
-    expect(screen.queryByRole("button", { name: "Open" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit details" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add game" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove Azul" })).not.toBeInTheDocument();
