@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
   createShortlistViaApi,
-  openShortlistViaApi,
   organizerApi,
   resetOrganizerData,
   signIn,
@@ -38,7 +37,6 @@ test("the participant page links to BoardGameGeek", async ({ page, request }) =>
   const shortlist = await createShortlistViaApi(organizer, "E2E footer", {
     filter: yearFilter(2020),
   });
-  await openShortlistViaApi(organizer, shortlist.id);
 
   await page.goto(`/s/${shortlist.shareToken}`);
 

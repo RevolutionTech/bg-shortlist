@@ -30,19 +30,17 @@ export type GameSummary = {
 
 export type Vote = 1 | -1;
 
-export type ShortlistView =
-  | { status: "draft"; name: string }
-  | {
-      status: "open" | "past";
-      name: string;
-      start_date: string;
-      end_date: string;
-      location: string | null;
-      note: string | null;
-      games: GameSummary[];
-      participants: ParticipantSummary[];
-      me: ParticipantSummary | null;
-    };
+export type ShortlistView = {
+  status: "open" | "past";
+  name: string;
+  start_date: string;
+  end_date: string;
+  location: string | null;
+  note: string | null;
+  games: GameSummary[];
+  participants: ParticipantSummary[];
+  me: ParticipantSummary | null;
+};
 
 // Drizzle's driver may hand back jsonb as text, so accept both.
 function parseJson<Value>(value: unknown): Value {
@@ -63,7 +61,7 @@ export function getShortlist(db: Database, shareToken: string, deviceToken: stri
   );
 }
 
-/** The details of an active game of an Open or Past shortlist, or null. */
+/** The details of an active game of a shortlist, or null. */
 export function getSharedGameDetails(db: Database, shareToken: string, bggId: number) {
   return asAnon(db, (transaction) =>
     callFunction<GameDetails | null>(

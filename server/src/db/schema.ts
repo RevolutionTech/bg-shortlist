@@ -36,7 +36,6 @@ const allowOrganizer = (tableName: string) =>
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
-export const shortlistStatus = bgShortlist.enum("shortlist_status", ["draft", "open"]);
 export const gameSource = bgShortlist.enum("game_source", ["filter", "organizer"]);
 
 export const settings = bgShortlist
@@ -118,8 +117,7 @@ export const shortlists = bgShortlist
       endDate: date("end_date", { mode: "string" }).notNull(),
       location: text("location"),
       note: text("note"),
-      status: shortlistStatus("status").notNull().default("draft"),
-      // The app protects filters that Draft and Open shortlists use. The foreign key does not,
+      // The app protects filters that Open shortlists use. The foreign key does not,
       // because Past shortlists must not block a filter delete.
       sourceFilterId: uuid("source_filter_id").references(() => savedFilters.id, {
         onDelete: "set null",

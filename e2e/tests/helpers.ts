@@ -76,10 +76,6 @@ export async function makePastViaApi({ request, headers }: ApiClient, id: string
   expect(response.status()).toBe(204);
 }
 
-export async function openShortlistViaApi({ request, headers }: ApiClient, id: string) {
-  expect((await request.post(`${api}/shortlists/${id}/open`, { headers })).status()).toBe(204);
-}
-
 /**
  * A participant joins through the public routes, as the share page will, and gives a thumbs up
  * to some games and a thumbs down to others.

@@ -1,4 +1,4 @@
-import type { ShortlistParticipant, ShortlistPhase } from "@/lib/shortlist-queries";
+import type { ShortlistParticipant } from "@/lib/shortlist-queries";
 import { ParticipantTag } from "./participant-dot";
 
 function PeopleList({ title, people }: { title: string; people: ShortlistParticipant[] }) {
@@ -22,22 +22,12 @@ function PeopleList({ title, people }: { title: string; people: ShortlistPartici
   );
 }
 
-export function ResponsesPanel({
-  participants,
-  phase,
-}: {
-  participants: ShortlistParticipant[];
-  phase: ShortlistPhase;
-}) {
+export function ResponsesPanel({ participants }: { participants: ShortlistParticipant[] }) {
   return (
     <section aria-label="Responses" className="flex flex-col gap-2 rounded-xl border p-3">
       <h2 className="font-semibold">Responses</h2>
       {participants.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {phase === "draft"
-            ? "People can join after you open the shortlist."
-            : "No one has joined yet."}
-        </p>
+        <p className="text-sm text-muted-foreground">No one has joined yet.</p>
       ) : (
         <>
           <PeopleList

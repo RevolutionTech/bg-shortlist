@@ -1,7 +1,6 @@
 import type { ShortlistPhase } from "@/lib/shortlist-queries";
 
 export const PHASE_LABELS: Record<ShortlistPhase, string> = {
-  draft: "Draft",
   open: "Open",
   past: "Past",
 };
@@ -57,8 +56,6 @@ export function describeShortlistError(code: string | null, body: unknown): stri
       return "This shortlist is over. You cannot change it.";
     case "end_before_start":
       return "The end date must not be before the start date.";
-    case "already_open":
-      return "This shortlist is already open.";
     case "already_in_shortlist":
       return "This game is already in the shortlist.";
     case "not_found":

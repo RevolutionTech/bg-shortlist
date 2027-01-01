@@ -18,7 +18,6 @@ import {
 import type { Direction, Sort } from "../games/sorts";
 import {
   alreadyInShortlist,
-  alreadyOpen,
   endBeforeStart,
   gameNotFound,
   MAX_SHORTLIST_GAMES,
@@ -75,9 +74,9 @@ export async function listShortlists(transaction: Transaction): Promise<Shortlis
         where pa.shortlist_id = s.id)::integer as participant_count,
       s.created_at
     from bg_shortlist.shortlists s,
-      lateral (select bg_shortlist.shortlist_phase(s.status, s.end_date) as phase) p
+      lateral (select bg_shortlist.shortlist_phase(s.end_date) as phase) p
     order by
-      case p.phase when 'open' then 0 when 'draft' then 1 else 2 end,
+      case p.phase when 'open' then 0 else 1 end,
       case when p.phase = 'past' then null else s.start_date end asc,
       case when p.phase = 'past' then s.start_date else null end desc,
       s.name, s.id
@@ -303,15 +302,6 @@ export async function updateShortlistDetails(
       ...(changes.location === undefined ? {} : { location: changes.location }),
       ...(changes.note === undefined ? {} : { note: changes.note }),
     })
-    .where(sql`${shortlists.id} = ${id}::uuid`);
-}
-
-export async function openShortlist(transaction: Transaction, id: string) {
-  const current = await lockChangeableShortlist(transaction, id);
-  if (current.phase !== "draft") throw alreadyOpen();
-  await transaction
-    .update(shortlists)
-    .set({ status: "open" })
     .where(sql`${shortlists.id} = ${id}::uuid`);
 }
 

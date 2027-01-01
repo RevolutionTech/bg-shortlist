@@ -84,7 +84,7 @@ describe("the anon role", () => {
   it("cannot call the internal phase function", async () => {
     const code = await postgresErrorCodeOf(() =>
       asAnon(context.db, (tx) =>
-        tx.execute(sql`select bg_shortlist.shortlist_phase('draft', current_date)`),
+        tx.execute(sql`select bg_shortlist.shortlist_phase(current_date)`),
       ),
     );
     expect(code).toBe(PERMISSION_DENIED);
@@ -176,7 +176,7 @@ describe("the authenticated role, as any user of the Supabase project", () => {
 
   it("cannot call the internal phase function", async () => {
     const code = await postgresErrorCodeOf(() =>
-      asAuthenticatedUser("select bg_shortlist.shortlist_phase('draft', current_date)"),
+      asAuthenticatedUser("select bg_shortlist.shortlist_phase(current_date)"),
     );
     expect(code).toBe(PERMISSION_DENIED);
   });
@@ -240,13 +240,9 @@ describe("the organizer role", () => {
       `),
     );
     const rows = await asOrganizer(context.db, ORGANIZER_CLAIMS, (tx) =>
-      tx.execute<{ name: string; status: string }>(
-        sql`select name, status from bg_shortlist.shortlists`,
-      ),
+      tx.execute<{ name: string }>(sql`select name from bg_shortlist.shortlists`),
     );
-    expect(rows.map((row) => ({ name: row.name, status: row.status }))).toEqual([
-      { name: "Con weekend", status: "draft" },
-    ]);
+    expect(rows.map((row) => row.name)).toEqual(["Con weekend"]);
   });
 
   it("can read the games from the bgg schema", async () => {

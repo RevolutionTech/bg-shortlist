@@ -92,11 +92,6 @@ export function useShortlistMutations(id?: string) {
         ),
       onSuccess: refresh,
     }),
-    open: useMutation({
-      mutationFn: async () =>
-        readNoContent(await api.api.shortlists[":id"].open.$post({ param: { id: id as string } })),
-      onSuccess: refresh,
-    }),
     remove: useMutation({
       mutationFn: async () =>
         readNoContent(await api.api.shortlists[":id"].$delete({ param: { id: id as string } })),

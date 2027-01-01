@@ -10,7 +10,6 @@ import { Button } from "../ui/button";
 
 const GROUPS: { phase: ShortlistPhase; title: string }[] = [
   { phase: "open", title: "Open" },
-  { phase: "draft", title: "Draft" },
   { phase: "past", title: "Past" },
 ];
 

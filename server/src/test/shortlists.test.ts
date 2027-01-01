@@ -87,7 +87,6 @@ describe("access", () => {
 
   it("still serves the share link to a participant who has no token", async () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.open(created.id);
 
     const response = await context.request(`/api/share/${created.shareToken}`);
 
@@ -105,7 +104,7 @@ describe("creating a shortlist", () => {
       { location: "  The cafe  ", note: "Bring snacks." },
     );
 
-    expect(created.phase).toBe("draft");
+    expect(created.phase).toBe("open");
     expect(created.gameCount).toBe(3);
     const detail = await helpers.readDetail(created.id, "?sort=name&dir=asc");
     expect(detail.games.map((game) => game.bggId)).toEqual([ALPHA, BRAVO, CHARLIE]);
@@ -257,18 +256,14 @@ describe("creating a shortlist", () => {
 });
 
 describe("listing shortlists", () => {
-  it("lists Open, then Draft, then Past, and counts active games and participants", async () => {
-    const later = await helpers.create(
+  it("lists Open, then Past, and counts active games and participants", async () => {
+    await helpers.create(
       { filter: publishedIn(SMALL_GROUP_YEAR) },
       { name: "Open later", startDate: "2999-07-01", endDate: "2999-07-01" },
     );
     const sooner = await helpers.create(
       { filter: publishedIn(SMALL_GROUP_YEAR) },
       { name: "Open sooner", startDate: "2999-06-01", endDate: "2999-06-01" },
-    );
-    const draft = await helpers.create(
-      { filter: publishedIn(SMALL_GROUP_YEAR) },
-      { name: "Draft" },
     );
     const olderPast = await helpers.create(
       { filter: publishedIn(SMALL_GROUP_YEAR) },
@@ -278,11 +273,9 @@ describe("listing shortlists", () => {
       { filter: publishedIn(SMALL_GROUP_YEAR) },
       { name: "Newer" },
     );
-    await helpers.open(later.id);
-    await helpers.open(sooner.id);
     await helpers.makePast(olderPast.id);
     await context.db.execute(
-      sql`update bg_shortlist.shortlists set status = 'open', start_date = '2001-01-01', end_date = '2001-01-02' where id = ${newerPast.id}::uuid`,
+      sql`update bg_shortlist.shortlists set start_date = '2001-01-01', end_date = '2001-01-02' where id = ${newerPast.id}::uuid`,
     );
     await helpers.joinAndMark(sooner.shareToken, "Sam", [ALPHA]);
     await helpers.joinAndMark(sooner.shareToken, "Robin", []);
@@ -304,7 +297,6 @@ describe("listing shortlists", () => {
     expect(body.shortlists.map((item) => `${item.phase}:${item.name}`)).toEqual([
       "open:Open sooner",
       "open:Open later",
-      "draft:Draft",
       "past:Newer",
       "past:Older",
     ]);
@@ -314,7 +306,6 @@ describe("listing shortlists", () => {
       participantCount: 2,
       startDate: "2999-06-01",
     });
-    expect(body.shortlists[2]?.id).toBe(draft.id);
   });
 
   it("returns an empty list when there is no shortlist", async () => {
@@ -325,7 +316,7 @@ describe("listing shortlists", () => {
 });
 
 describe("editing the details", () => {
-  it("changes the name, the dates, the location and the note of a Draft", async () => {
+  it("changes the name, the dates, the location and the note of an Open shortlist", async () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
 
     const response = await organizer.patch(`/api/shortlists/${created.id}`, {
@@ -376,7 +367,6 @@ describe("editing the details", () => {
 
   it("edits an Open shortlist", async () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.open(created.id);
 
     const response = await organizer.patch(`/api/shortlists/${created.id}`, { name: "Renamed" });
 
@@ -386,7 +376,6 @@ describe("editing the details", () => {
 
   it("makes an Open shortlist Past at once when the end date moves before today", async () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.open(created.id);
 
     const response = await organizer.patch(`/api/shortlists/${created.id}`, {
       startDate: "2000-01-01",
@@ -434,65 +423,9 @@ describe("editing the details", () => {
   });
 });
 
-describe("opening a shortlist", () => {
-  it("opens a Draft", async () => {
-    const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-
-    const response = await organizer.post(`/api/shortlists/${created.id}/open`);
-
-    expect(response.status).toBe(204);
-    expect((await helpers.readDetail(created.id)).phase).toBe("open");
-  });
-
-  it("lets participants join after it opens", async () => {
-    const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.open(created.id);
-
-    await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
-
-    expect((await helpers.readDetail(created.id)).participants).toHaveLength(1);
-  });
-
-  it("refuses to open a shortlist twice", async () => {
-    const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.open(created.id);
-
-    const response = await organizer.post(`/api/shortlists/${created.id}/open`);
-
-    expect(response.status).toBe(409);
-    expect(await organizer.readJson(response)).toEqual({ error: "already_open" });
-  });
-
-  it("refuses to open a Past shortlist", async () => {
-    const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.makePast(created.id);
-
-    const response = await organizer.post(`/api/shortlists/${created.id}/open`);
-
-    expect(response.status).toBe(409);
-    expect(await organizer.readJson(response)).toEqual({ error: "shortlist_past" });
-  });
-
-  it("answers 404 for a shortlist that does not exist", async () => {
-    const response = await organizer.post(`/api/shortlists/${NO_SUCH_ID}/open`);
-
-    expect(response.status).toBe(404);
-  });
-});
-
 describe("deleting a shortlist", () => {
-  it("deletes a Draft", async () => {
-    const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-
-    const response = await organizer.delete(`/api/shortlists/${created.id}`);
-
-    expect(response.status).toBe(204);
-    expect((await organizer.get(`/api/shortlists/${created.id}`)).status).toBe(404);
-  });
-
   it("deletes an Open shortlist with its participants", async () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [ALPHA]);
 
     const response = await organizer.delete(`/api/shortlists/${created.id}`);
@@ -529,7 +462,6 @@ describe("the details of a shortlist", () => {
 
   it("sorts by score, best first, then by name", async () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.open(created.id);
     await helpers.joinAndMark(created.shareToken, "Sam", [CHARLIE, BRAVO]);
     await helpers.joinAndMark(created.shareToken, "Robin", [CHARLIE]);
 
@@ -544,7 +476,6 @@ describe("the details of a shortlist", () => {
 
   it("puts the game with fewer thumbs down first when two scores are equal", async () => {
     const created = await helpers.create({ filter: publishedIn(SMALL_GROUP_YEAR) });
-    await helpers.open(created.id);
     // Alpha: 2 up, 1 down (score 1). Bravo: 1 up, 0 down (score 1). Charlie: 0 (score 0).
     await helpers.joinAndVote(created.shareToken, "Sam", { [ALPHA]: 1, [BRAVO]: 1 });
     await helpers.joinAndVote(created.shareToken, "Robin", { [ALPHA]: 1 });
@@ -580,7 +511,7 @@ describe("the details of a shortlist", () => {
 });
 
 describe("deleting a saved filter that shortlists use", () => {
-  it("is refused while a Draft shortlist uses the filter", async () => {
+  it("is refused while an Open shortlist uses the filter", async () => {
     const saved = await helpers.createSavedFilter("Small group", publishedIn(SMALL_GROUP_YEAR));
     const created = await helpers.create({ savedFilterId: saved.id });
 
@@ -589,18 +520,8 @@ describe("deleting a saved filter that shortlists use", () => {
     expect(response.status).toBe(409);
     expect(await organizer.readJson(response)).toMatchObject({
       error: "filter_in_use",
-      usages: { shortlists: [{ id: created.id, phase: "draft" }] },
+      usages: { shortlists: [{ id: created.id, phase: "open" }] },
     });
-  });
-
-  it("is refused while an Open shortlist uses the filter", async () => {
-    const saved = await helpers.createSavedFilter("Small group", publishedIn(SMALL_GROUP_YEAR));
-    const created = await helpers.create({ savedFilterId: saved.id });
-    await helpers.open(created.id);
-
-    const response = await organizer.delete(`/api/filters/${saved.id}`);
-
-    expect(response.status).toBe(409);
   });
 
   it("works after the shortlist is deleted", async () => {

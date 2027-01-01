@@ -134,12 +134,11 @@ describe("GET /api/share/:shareToken/games/:bggId", () => {
     }
   });
 
-  it("answers 404 for a Draft shortlist and for an unknown share token", async () => {
-    const { shareToken } = await context.seedShortlist({ status: "draft" });
+  it("answers 404 for an unknown share token", async () => {
+    await context.seedShortlist();
 
-    for (const token of [shareToken, "doesnotexist"]) {
-      const response = await context.request(`/api/share/${token}/games/${CATAN}`);
-      expect(response.status).toBe(404);
-    }
+    const response = await context.request(`/api/share/doesnotexist/games/${CATAN}`);
+
+    expect(response.status).toBe(404);
   });
 });

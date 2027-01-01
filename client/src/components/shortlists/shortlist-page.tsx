@@ -41,7 +41,7 @@ import { ShortlistGameList } from "./shortlist-game-list";
 import { SortControl } from "./sort-control";
 import { UpdateDialog } from "./update-dialog";
 
-type Dialog = "edit" | "share" | "open" | "delete" | "add" | "update" | "removeUnliked" | null;
+type Dialog = "edit" | "share" | "delete" | "add" | "update" | "removeUnliked" | null;
 
 export function ShortlistPage({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -55,7 +55,7 @@ export function ShortlistPage({ id }: { id: string }) {
   const detail = shortlist.data;
   const canChange = detail !== undefined && detail.phase !== "past";
   const updateCheck = useUpdateCheck(id, canChange);
-  const { open, remove, removeGame, removeGamesWithoutThumbsUp } = useShortlistMutations(id);
+  const { remove, removeGame, removeGamesWithoutThumbsUp } = useShortlistMutations(id);
 
   if (shortlist.isPending) {
     return <p className="py-6 text-center text-muted-foreground">Loading shortlist…</p>;
@@ -132,7 +132,6 @@ export function ShortlistPage({ id }: { id: string }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {detail.phase === "draft" && <Button onClick={() => setDialog("open")}>Open</Button>}
         <Button variant="outline" onClick={() => setDialog("share")}>
           <ShareIcon /> Share
         </Button>
@@ -182,11 +181,6 @@ export function ShortlistPage({ id }: { id: string }) {
           This shortlist is over. You cannot change it.
         </p>
       )}
-      {detail.phase === "draft" && (
-        <p className="rounded-lg bg-muted p-2 text-sm">
-          This is a draft. People see “Not open yet” until you open it.
-        </p>
-      )}
 
       {update && (
         <div
@@ -205,7 +199,7 @@ export function ShortlistPage({ id }: { id: string }) {
         </div>
       )}
 
-      <ResponsesPanel participants={detail.participants} phase={detail.phase} />
+      <ResponsesPanel participants={detail.participants} />
 
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">Games ({detail.games.length})</h2>
@@ -278,15 +272,6 @@ export function ShortlistPage({ id }: { id: string }) {
           onConfirm={async () => {
             await removeGamesWithoutThumbsUp.mutateAsync();
           }}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === "open" && (
-        <ConfirmDialog
-          title="Open this shortlist?"
-          description="People can then join with the link and give a thumbs up or a thumbs down to the games. You cannot make it a draft again."
-          confirmLabel="Open shortlist"
-          onConfirm={() => open.mutateAsync()}
           onClose={() => setDialog(null)}
         />
       )}

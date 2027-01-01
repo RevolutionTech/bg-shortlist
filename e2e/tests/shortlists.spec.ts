@@ -4,7 +4,6 @@ import {
   createSavedFilterViaApi,
   createShortlistViaApi,
   joinViaApi,
-  openShortlistViaApi,
   organizerApi,
   readGameCount,
   resetOrganizerData,
@@ -28,7 +27,7 @@ async function removeGame(page: Page, name: string) {
   }
 }
 
-test("creates a shortlist from a filter, changes the games, opens it, shares it, and deletes it", async ({
+test("creates a shortlist from a filter, changes the games, shares it, and deletes it", async ({
   page,
 }) => {
   await page.getByRole("button", { name: "Collection status" }).click();
@@ -45,7 +44,7 @@ test("creates a shortlist from a filter, changes the games, opens it, shares it,
 
   await expect(page.getByRole("heading", { name: "E2E game night" })).toBeVisible();
   await expect(page.getByRole("heading", { name: `Games (${ownedCount})` })).toBeVisible();
-  await expect(page.getByText("This is a draft.")).toBeVisible();
+  await expect(page.getByText("Open", { exact: true })).toBeVisible();
 
   await removeGame(page, "Catan");
   await expect(page.getByRole("heading", { name: `Games (${ownedCount - 1})` })).toBeVisible();
@@ -58,11 +57,6 @@ test("creates a shortlist from a filter, changes the games, opens it, shares it,
   await expect(addDialog.getByText("Added")).toBeVisible();
   await addDialog.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("heading", { name: `Games (${ownedCount})` })).toBeVisible();
-
-  await page.getByRole("button", { name: "Open", exact: true }).click();
-  await page.getByRole("button", { name: "Open shortlist" }).click();
-  await expect(page.getByText("Open", { exact: true })).toBeVisible();
-  await expect(page.getByText("This is a draft.")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Share" }).click();
   const shareDialog = page.getByRole("dialog", { name: "Share" });
@@ -124,7 +118,6 @@ test("removes the games with no thumbs up, and shows a game and the participant 
   const created = await createShortlistViaApi(organizer, "E2E votes night", {
     filter: yearFilter(2010),
   });
-  await openShortlistViaApi(organizer, created.id);
   await joinViaApi(request, created.shareToken, "Sam", [900101], [900102]);
   await page.goto(`/shortlists/${created.id}`);
 
@@ -157,7 +150,6 @@ test("the shortlist pages do not scroll sideways", async ({ page, request }) => 
     "A shortlist with a very long name that must wrap on a narrow phone screen",
     { filter: yearFilter(2010) },
   );
-  await openShortlistViaApi(organizer, created.id);
   await joinViaApi(
     request,
     created.shareToken,

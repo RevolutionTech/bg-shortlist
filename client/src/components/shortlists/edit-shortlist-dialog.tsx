@@ -64,9 +64,7 @@ export function EditShortlistDialog({
           <DialogHeader>
             <DialogTitle>Edit details</DialogTitle>
             <DialogDescription>
-              {shortlist.phase === "open" &&
-                "If you set the end date before today, the shortlist becomes Past at once."}
-              {shortlist.phase === "draft" && "Change the name, the dates, the place, or the note."}
+              If you set the end date before today, the shortlist becomes Past at once.
             </DialogDescription>
           </DialogHeader>
           <ShortlistFields values={values} onChange={setValues} />
